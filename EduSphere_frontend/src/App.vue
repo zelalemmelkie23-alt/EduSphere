@@ -127,9 +127,9 @@ const workspaces = [
 const workspacePermissions = {
   admissions: ['admissions.read'],
   students: ['students.read'],
-  academics: ['academics.read'],
-  teaching: ['teaching.read'],
-  attendance: ['attendance.read'],
+  academics: ['academics.read', 'academics.manage'],
+  teaching: ['teaching.read', 'teachers.manage'],
+  attendance: ['attendance.read', 'attendance.assign'],
   assessments: ['assessments.read'],
   timetable: ['timetable.read'],
   records: ['records.read'],
@@ -147,6 +147,12 @@ const visibleWorkspaces = computed(() => {
 })
 
 const selectedWorkspace = computed(() => workspaces.find((item) => item.id === activePage.value))
+
+function openWorkspace(id) {
+  activePage.value = id
+  if (id === 'academics') router.push({ name: 'academic-setup' })
+  else if (['teaching', 'attendance'].includes(id)) router.push({ name: 'staff-management' })
+}
 
 async function logout() {
   logoutError.value = ''
@@ -193,7 +199,7 @@ onMounted(checkDatabase)
           :key="item.id"
           class="nav-item"
           :class="{ active: activePage === item.id }"
-          @click="activePage = item.id"
+          @click="openWorkspace(item.id)"
         >
           <span class="nav-icon" :class="`icon-${item.icon}`" aria-hidden="true"></span>
           <span>{{ t[item.id] }}</span>
@@ -281,7 +287,7 @@ onMounted(checkDatabase)
               v-for="item in visibleWorkspaces"
               :key="item.id"
               class="workspace-card"
-              @click="activePage = item.id"
+              @click="openWorkspace(item.id)"
             >
               <span class="workspace-icon" :class="`icon-${item.icon}`" aria-hidden="true"></span>
               <span class="workspace-title">{{ t[item.id] }}</span>

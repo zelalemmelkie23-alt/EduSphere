@@ -10,6 +10,11 @@ and production build instructions.
   and `POST /api/v1/auth/change-password` implement cookie-based sessions.
 - `/api/v1/users`, `/api/v1/roles`, `/api/v1/permissions`, and
   `/api/v1/audit-logs` enforce backend permissions.
+- Academic setup is available under `/api/v1/academic-years`, `/terms`,
+  `/grades`, `/sections`, and `/subjects`.
+- Teacher profiles and their separate teaching and attendance assignments are
+  available under `/api/v1/teachers`, `/teacher-assignments`, and
+  `/attendance-controller-assignments`.
 - Responses use the SDD error envelope: `{ "error": { "code", "message" } }`.
 - `GET /api/health` remains as a compatibility alias; new API routes belong
   under `/api/v1`.
@@ -24,7 +29,8 @@ and production build instructions.
 - `src/middleware/` — not-found and centralized error handling.
 - `database/migrations/` — MySQL schema migrations.
 
-Apply migrations 001 and 002 in order. Bootstrap the first administrator in an
+Apply migrations 001, 002, and 003 in order. Bootstrap the first administrator in an
 interactive terminal with `npm run bootstrap:super-admin`; the command refuses
 to run after an active Super Admin has been created. Import
-`postman/phase2_auth_rbac.postman_collection.json` to exercise the API.
+`postman/phase2_auth_rbac.postman_collection.json` and
+`postman/phase3_academic_staff.postman_collection.json` to exercise the APIs.

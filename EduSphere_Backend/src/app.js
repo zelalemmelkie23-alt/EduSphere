@@ -13,10 +13,15 @@ const createAccessRoutes = require("./routes/v1/accessRoutes");
 const createHealthRepository = require("./repositories/healthRepository");
 const createHealthRoutes = require("./routes/v1/healthRoutes");
 const createHealthService = require("./services/healthService");
+const createAcademicController = require("./controllers/academicController");
+const createAcademicRepository = require("./repositories/academicRepository");
+const createAcademicService = require("./services/academicService");
+const createAcademicRoutes = require("./routes/v1/academicRoutes");
 
 function createApp({
   database = require("./config/database"),
   authRepository,
+  academicService,
   logger = console,
   appConfig = config
 } = {}) {
@@ -30,6 +35,8 @@ function createApp({
   const healthController = createHealthController(
     createHealthService(createHealthRepository(database))
   );
+  const resolvedAcademicService = academicService || createAcademicService(createAcademicRepository(database));
+  const academicController = createAcademicController(resolvedAcademicService);
 
   app.disable("x-powered-by");
   app.use(cors({ origin: appConfig.frontendOrigin, credentials: true }));
@@ -44,6 +51,7 @@ function createApp({
     authService,
     appConfig
   ));
+  app.use("/api/v1", createAcademicRoutes(academicController, authService, appConfig));
   app.use("/api/v1", createHealthRoutes(healthController));
   app.get("/api/health", healthController);
   app.use(notFound);

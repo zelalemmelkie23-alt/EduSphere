@@ -1,0 +1,292 @@
+{
+  "info": {
+    "name": "EduSphere Phase 3 - Academic Structure and Staff",
+    "description": "Exercise academic-year, term, grade, section, subject, teacher profile, teaching assignment, and separate attendance-controller APIs. Configure adminEmail and adminPassword for a Super Admin. The collection creates a test teacher account and profile; use a test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "adminEmail", "value": "" },
+    { "key": "adminPassword", "value": "" },
+    { "key": "teacherPassword", "value": "Phase3-Test-Teacher-2026!" },
+    { "key": "teacherRoleId", "value": "" },
+    { "key": "teacherUserId", "value": "" },
+    { "key": "teacherId", "value": "" },
+    { "key": "academicYearId", "value": "" },
+    { "key": "gradeId", "value": "" },
+    { "key": "sectionId", "value": "" },
+    { "key": "subjectId", "value": "" },
+    { "key": "teacherAssignmentId", "value": "" },
+    { "key": "attendanceAssignmentId", "value": "" },
+    { "key": "yearName", "value": "" },
+    { "key": "sectionName", "value": "" },
+    { "key": "subjectCode", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Super Admin login succeeds', () => pm.response.to.have.status(200));"
+        ]}
+      }]
+    },
+    {
+      "name": "List Grades 9-12",
+      "request": { "method": "GET", "url": "{{baseUrl}}/grades?limit=20&offset=0" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Grades 9-12 are returned', () => { pm.response.to.have.status(200); const rows = pm.response.json().data.grades; pm.expect(rows.map(row => row.gradeNumber)).to.eql([9, 10, 11, 12]); pm.collectionVariables.set('gradeId', rows[0].id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "List Roles",
+      "request": { "method": "GET", "url": "{{baseUrl}}/roles" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Teacher role is available', () => { pm.response.to.have.status(200); const role = pm.response.json().data.roles.find(item => item.name === 'Teacher'); pm.expect(role).to.exist; pm.collectionVariables.set('teacherRoleId', role.id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Create test teacher account",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"fullName\":\"Phase 3 Test Teacher\",\"email\":\"phase3-teacher-{{$timestamp}}@example.org\",\"phone\":\"+10000000000\",\"password\":\"{{teacherPassword}}\",\"preferredLanguage\":\"en\",\"roleIds\":[{{teacherRoleId}}]}"
+        },
+        "url": "{{baseUrl}}/users"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Teacher account is created', () => { pm.response.to.have.status(201); pm.collectionVariables.set('teacherUserId', pm.response.json().data.user.id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Create academic year",
+      "event": [{
+        "listen": "prerequest",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.collectionVariables.set('yearName', 'API Test ' + Date.now());"
+        ]}
+      }, {
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Academic year is created', () => { pm.response.to.have.status(201); pm.collectionVariables.set('academicYearId', pm.response.json().data.academicYear.id); });"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"{{yearName}}\",\"startDate\":\"2031-09-01\",\"endDate\":\"2032-06-30\",\"status\":\"Planned\"}"
+        },
+        "url": "{{baseUrl}}/academic-years"
+      }
+    },
+    {
+      "name": "Create term within academic year",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"academicYearId\":{{academicYearId}},\"name\":\"Term 1\",\"startDate\":\"2031-09-01\",\"endDate\":\"2032-01-30\",\"status\":\"Planned\"}"
+        },
+        "url": "{{baseUrl}}/terms"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Term is created within the academic year', () => pm.response.to.have.status(201));"
+        ]}
+      }]
+    },
+    {
+      "name": "Term outside academic-year dates is rejected",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"academicYearId\":{{academicYearId}},\"name\":\"Out of range\",\"startDate\":\"2031-08-31\",\"endDate\":\"2032-01-30\"}"
+        },
+        "url": "{{baseUrl}}/terms"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Term outside academic year is rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('TERM_OUTSIDE_ACADEMIC_YEAR'); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Create Grade 9 section",
+      "event": [{
+        "listen": "prerequest",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.collectionVariables.set('sectionName', 'S' + Date.now().toString().slice(-6));"
+        ]}
+      }, {
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Section is created with capacity at most 50', () => { pm.response.to.have.status(201); const section = pm.response.json().data.section; pm.expect(section.capacity).to.be.at.most(50); pm.collectionVariables.set('sectionId', section.id); });"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"academicYearId\":{{academicYearId}},\"gradeId\":{{gradeId}},\"sectionName\":\"{{sectionName}}\",\"capacity\":50,\"status\":\"Planned\"}"
+        },
+        "url": "{{baseUrl}}/sections"
+      }
+    },
+    {
+      "name": "Capacity above 50 is rejected",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"academicYearId\":{{academicYearId}},\"gradeId\":{{gradeId}},\"sectionName\":\"TOO-LARGE\",\"capacity\":51}"
+        },
+        "url": "{{baseUrl}}/sections"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Section capacity above 50 is rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('CAPACITY_EXCEEDS_POLICY'); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Create subject",
+      "event": [{
+        "listen": "prerequest",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.collectionVariables.set('subjectCode', 'T' + Date.now().toString().slice(-8));"
+        ]}
+      }, {
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Subject is created', () => { pm.response.to.have.status(201); pm.collectionVariables.set('subjectId', pm.response.json().data.subject.id); });"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"subjectCode\":\"{{subjectCode}}\",\"nameEn\":\"Phase 3 Test Subject\",\"nameAm\":\"የሙከራ ትምህርት\",\"isActive\":true}"
+        },
+        "url": "{{baseUrl}}/subjects"
+      }
+    },
+    {
+      "name": "Create teacher profile",
+      "event": [{
+        "listen": "prerequest",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.collectionVariables.set('employeeNumber', 'EMP-' + Date.now() + '-' + Math.floor(Math.random() * 1000000));"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"userId\":{{teacherUserId}},\"employeeNumber\":\"{{employeeNumber}}\",\"employmentStatus\":\"Active\"}"
+        },
+        "url": "{{baseUrl}}/teachers"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Teacher profile is linked to the Teacher account', () => { pm.response.to.have.status(201); pm.collectionVariables.set('teacherId', pm.response.json().data.teacher.id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Assign teacher to subject and section",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"teacherId\":{{teacherId}},\"subjectId\":{{subjectId}},\"sectionId\":{{sectionId}},\"academicYearId\":{{academicYearId}},\"status\":\"Active\"}"
+        },
+        "url": "{{baseUrl}}/teacher-assignments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Teaching assignment is created', () => { pm.response.to.have.status(201); pm.collectionVariables.set('teacherAssignmentId', pm.response.json().data.assignment.id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Assign attendance controller separately",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"teacherId\":{{teacherId}},\"sectionId\":{{sectionId}},\"academicYearId\":{{academicYearId}}}"
+        },
+        "url": "{{baseUrl}}/attendance-controller-assignments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Attendance assignment is a separate record', () => { pm.response.to.have.status(201); const assignment = pm.response.json().data.assignment; pm.expect(assignment.id).to.exist; pm.expect(assignment.subjectId).to.be.undefined; pm.collectionVariables.set('attendanceAssignmentId', assignment.id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "List assignments with filters and pagination",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/teacher-assignments?academicYearId={{academicYearId}}&limit=20&offset=0"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Filtered assignment list includes pagination metadata', () => { pm.response.to.have.status(200); const data = pm.response.json().data; pm.expect(data.teacherAssignments).to.be.an('array'); pm.expect(data.pagination.total).to.be.a('number'); });"
+        ]}
+      }]
+    },
+    {
+      "name": "List attendance controllers",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/attendance-controller-assignments?academicYearId={{academicYearId}}&active=true"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Attendance controller records are returned separately', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.attendanceAssignments).to.be.an('array'); });"
+        ]}
+      }]
+    }
+  ]
+}

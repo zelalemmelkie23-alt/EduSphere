@@ -46,6 +46,9 @@ account (for example, open and execute them in MySQL Workbench):
    creates `school_db`, the school tables, Grades 9–12, and built-in roles.
 2. [`002_authentication_and_rbac.sql`](./EduSphere_Backend/database/migrations/002_authentication_and_rbac.sql)
    adds server-side sessions and seeds Phase 2 permissions and role grants.
+3. [`003_academic_structure_and_staff.sql`](./EduSphere_Backend/database/migrations/003_academic_structure_and_staff.sql)
+   adds Phase 3 configuration permissions, term-date checks, section capacity
+   enforcement, and one active attendance controller per section/year.
 
 Then grant the configured application account only the privileges it needs on
 that database. Migrations do not create database credentials or a default
@@ -120,6 +123,25 @@ Authentication endpoints are `POST /api/v1/auth/login`,
 permissions on the backend; hiding frontend navigation is not an authorization
 control.
 
+Phase 3 academic setup endpoints are `GET/POST /api/v1/academic-years`,
+`PATCH /api/v1/academic-years/:id`, `GET/POST /api/v1/terms`,
+`PATCH /api/v1/terms/:id`, `GET /api/v1/grades`, `GET/POST /api/v1/sections`,
+`PATCH /api/v1/sections/:id`, and `GET/POST /api/v1/subjects` with
+`PATCH /api/v1/subjects/:id`. Staff endpoints include
+`GET /api/v1/teacher-accounts`, `/api/v1/teachers`,
+`/api/v1/teacher-assignments`, and
+`/api/v1/attendance-controller-assignments`; each supports `GET`, while
+profiles and assignments support `POST` and scoped `PATCH` operations. List
+endpoints accept `search`, `limit`, `offset`, and resource-specific filters.
+Configuration changes are audited. Academic years, terms, sections, subjects,
+teacher profiles, teaching assignments, and attendance-controller assignments
+require their corresponding management permissions.
+
+Import
+[`phase3_academic_staff.postman_collection.json`](./EduSphere_Backend/postman/phase3_academic_staff.postman_collection.json)
+in Postman to exercise Phase 3. Set `adminEmail` and `adminPassword`; the
+collection creates a test teacher account, so run it against a test database.
+
 Import
 [`phase2_auth_rbac.postman_collection.json`](./EduSphere_Backend/postman/phase2_auth_rbac.postman_collection.json)
 in Postman, set `baseUrl`, `adminEmail`, and `adminPassword`, and run requests in
@@ -127,7 +149,7 @@ order. Postman retains the session cookie automatically.
 
 ## Tests and production builds
 
-Backend tests (database-independent authentication and health API tests):
+Backend tests (database-independent API, validation, authentication, and health tests):
 
 ```powershell
 Set-Location EduSphere_Backend
@@ -149,9 +171,11 @@ Vite's preview server is for local verification, not production hosting.
 
 ## Current scope and decisions
 
-Authentication and access control are implemented for Phase 2. Admissions,
-enrollment workflows, school operations, and the other SRS modules are not
-complete. Do not expose the application as a complete production school system.
+Authentication and access control are implemented for Phase 2. Phase 3
+implements academic configuration and teacher/attendance assignments.
+Admissions, enrollment workflows, school operations, and the other SRS modules
+are not complete. Do not expose the application as a complete production
+school system.
 
 Before implementing policy-dependent workflows, confirm the decisions called
 out in the SRS/SDD, including authentication/session strategy, admission and
