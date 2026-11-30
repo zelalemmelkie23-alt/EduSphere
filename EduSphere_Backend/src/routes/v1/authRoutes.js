@@ -10,7 +10,14 @@ function createAuthRoutes(controller, authService, config) {
   const loginRateLimit = createLoginRateLimit({
     onLimited: (request) => authService.recordLoginRateLimit(request)
   });
+  const registrationRateLimit = createLoginRateLimit({
+    limit: 5,
+    onLimited: (request) => authService.recordRegistrationRateLimit(request),
+    code: "REGISTRATION_RATE_LIMITED",
+    message: "Too many registration attempts. Please try again later."
+  });
 
+  router.post("/auth/register", verifyOrigin, registrationRateLimit, controller.register);
   router.post("/auth/login", verifyOrigin, loginRateLimit, controller.login);
   router.post("/auth/logout", verifyOrigin, authenticate, controller.logout);
   router.get("/auth/me", authenticate, controller.me);

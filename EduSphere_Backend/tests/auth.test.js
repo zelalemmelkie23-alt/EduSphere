@@ -80,6 +80,11 @@ function createMemoryRepository(users) {
     writeAudit: async (event) => audit(event),
     listUsers: async (limit, offset) => users.slice(offset, offset + limit).map((user) => identity(user)),
     createUser: async (input) => {
+      if (users.some((user) => user.email === input.email)) {
+        const error = new Error("Duplicate email");
+        error.code = "ER_DUP_ENTRY";
+        throw error;
+      }
       const user = {
         id: nextUserId++,
         full_name: input.fullName,
@@ -502,4 +507,82 @@ test("state-changing cookie requests reject an unexpected Origin", async (t) => 
   });
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error.code, "INVALID_ORIGIN");
+});
+
+test("public registration creates a roleless account that can sign in", async (t) => {
+  const { url, authRepository } = await setup(t);
+  const response = await fetch(`${url}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: appConfig.frontendOrigin },
+    body: JSON.stringify({
+      fullName: "New School User",
+      email: " New.User@Example.Test ",
+      password: "a strong enrollment pass",
+      preferredLanguage: "am",
+      roleIds: [1]
+    })
+  });
+  const payload = await response.json();
+
+  assert.equal(response.status, 201);
+  assert.equal(payload.data.user.email, "new.user@example.test");
+  assert.equal(payload.data.user.preferredLanguage, "am");
+  assert.deepEqual(payload.data.user.roles, []);
+  assert.deepEqual(payload.data.user.permissions, []);
+  assert.equal(response.headers.get("set-cookie"), null);
+  assert.equal(authRepository.sessions.size, 0);
+  assert.equal(authRepository.auditLogs.at(-1).action, "auth.register.succeeded");
+
+  const { response: loginResponse, payload: loginPayload } = await login(
+    url,
+    "NEW.USER@example.test",
+    "a strong enrollment pass"
+  );
+  assert.equal(loginResponse.status, 200);
+  assert.deepEqual(loginPayload.data.user.roles, []);
+  const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
+  const meResponse = await fetch(`${url}/api/v1/auth/me`, { headers: { cookie } });
+  assert.equal(meResponse.status, 200);
+  assert.equal((await meResponse.json()).data.user.email, "new.user@example.test");
+  const protectedResponse = await fetch(`${url}/api/v1/users`, { headers: { cookie } });
+  assert.equal(protectedResponse.status, 403);
+});
+
+test("registration validates input and rejects duplicate email addresses", async (t) => {
+  const { url } = await setup(t);
+  const register = (body) => fetch(`${url}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: appConfig.frontendOrigin },
+    body: JSON.stringify(body)
+  });
+  const invalid = await register({
+    fullName: "New User",
+    email: "not-an-email",
+    password: "short"
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error.code, "INVALID_EMAIL");
+
+  const existing = await register({
+    fullName: "Duplicate User",
+    email: "ADMIN@EXAMPLE.TEST",
+    password: "a strong enrollment pass"
+  });
+  assert.equal(existing.status, 409);
+  assert.equal((await existing.json()).error.code, "USER_ALREADY_EXISTS");
+});
+
+test("registration attempts are rate-limited and blocked attempts are audited", async (t) => {
+  const { url, authRepository } = await setup(t);
+  let finalResponse;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    finalResponse = await fetch(`${url}/api/v1/auth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}"
+    });
+  }
+  assert.equal(finalResponse.status, 429);
+  assert.equal((await finalResponse.json()).error.code, "REGISTRATION_RATE_LIMITED");
+  assert.ok(authRepository.auditLogs.some((log) => log.action === "auth.register.rate_limited"));
 });

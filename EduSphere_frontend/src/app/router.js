@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import DashboardPage from "../App.vue";
 import HealthPage from "../pages/HealthPage.vue";
-import LoginPage from "../pages/LoginPage.vue";
+import AuthPage from "../pages/AuthPage.vue";
 import ManagementPage from "../pages/ManagementPage.vue";
 import { authState, initializeAuth } from "../services/auth";
 
@@ -9,7 +9,8 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: "/", name: "dashboard", component: DashboardPage, meta: { requiresAuth: true } },
-    { path: "/login", name: "login", component: LoginPage, meta: { guestOnly: true } },
+    { path: "/login", name: "login", component: AuthPage, meta: { guestOnly: true } },
+    { path: "/signup", name: "signup", component: AuthPage, meta: { guestOnly: true } },
     { path: "/health", name: "health", component: HealthPage, meta: { public: true } },
     { path: "/academic-setup", name: "academic-setup", component: ManagementPage, meta: { requiresAuth: true, area: "academics" } },
     { path: "/staff-management", name: "staff-management", component: ManagementPage, meta: { requiresAuth: true, area: "staff" } },

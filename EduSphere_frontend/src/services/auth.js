@@ -48,6 +48,13 @@ export async function signIn(email, password) {
   return data.user;
 }
 
+export async function registerAccount(account) {
+  return requestApi("/auth/register", {
+    method: "POST",
+    body: account,
+  });
+}
+
 export async function signOut() {
   try {
     await requestApi("/auth/logout", { method: "POST" });

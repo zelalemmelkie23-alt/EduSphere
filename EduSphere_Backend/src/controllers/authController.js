@@ -23,6 +23,17 @@ function createAuthController(authService, { cookieName, secureCookie }) {
   }
 
   return {
+    async register(req, res) {
+      const user = await authService.register({
+        ...(req.body || {}),
+        ...requestInfo(req)
+      });
+      res.status(201).json({
+        message: "Account created. Sign in to continue.",
+        data: { user }
+      });
+    },
+
     async login(req, res) {
       const result = await authService.login({
         email: req.body?.email,

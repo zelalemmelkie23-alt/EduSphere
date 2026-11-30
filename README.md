@@ -94,7 +94,10 @@ Set-Location EduSphere_frontend
 npm run dev
 ```
 
-Open `http://localhost:5173/` to sign in or
+Open `http://localhost:5173/` to sign in, or visit
+`http://localhost:5173/signup` to create an account. New accounts start without
+school roles or permissions; a school administrator must assign access before
+the account can use school workspaces. Visit
 `http://localhost:5173/health` for the standalone connectivity page. The
 dashboard status indicator and health page call `GET /api/v1/health`. A healthy
 response verifies both the API and its MySQL connection.
@@ -112,7 +115,8 @@ differs from the example.
 
 ## Phase 2 APIs and Postman
 
-Authentication endpoints are `POST /api/v1/auth/login`,
+Authentication endpoints include public `POST /api/v1/auth/register` (creates
+an account without roles), `POST /api/v1/auth/login`,
 `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, and
 `POST /api/v1/auth/change-password`. User administration uses
 `GET/POST /api/v1/users`, `PATCH /api/v1/users/:id`, and

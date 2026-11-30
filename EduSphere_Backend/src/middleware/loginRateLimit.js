@@ -4,7 +4,9 @@ function createLoginRateLimit({
   limit = 10,
   windowMs = 15 * 60 * 1000,
   now = Date.now,
-  onLimited
+  onLimited,
+  code = "LOGIN_RATE_LIMITED",
+  message = "Too many login attempts. Please try again later."
 } = {}) {
   const attempts = new Map();
   return async function loginRateLimit(req, res, next) {
@@ -21,7 +23,7 @@ function createLoginRateLimit({
           requestId: req.get("x-request-id")?.slice(0, 100) || null
         });
       }
-      return next(new AppError(429, "LOGIN_RATE_LIMITED", "Too many login attempts. Please try again later."));
+      return next(new AppError(429, code, message));
     }
     attempts.set(ip, entry
       ? { count: entry.count + 1, resetAt: entry.resetAt }

@@ -1,15 +1,19 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { authState, signIn } from "../services/auth";
+import { authState, registerAccount, signIn } from "../services/auth";
 
 const route = useRoute();
 const router = useRouter();
+const fullName = ref("");
 const email = ref("");
 const password = ref("");
+const confirmPassword = ref("");
 const language = ref("en");
 const submitting = ref(false);
 const errorMessage = ref("");
+const isSignup = computed(() => route.name === "signup");
+const accountCreated = computed(() => route.query.registered === "1");
 
 const copy = {
   en: {
@@ -17,10 +21,22 @@ const copy = {
     eyebrow: "SMART SCHOOL MANAGEMENT",
     title: "Welcome back",
     description: "Sign in to your school workspace.",
+    signupTitle: "Create your account",
+    signupDescription: "Create an EduSphere account to get started.",
+    fullName: "Full name",
     email: "Email address",
     password: "Password",
+    confirmPassword: "Confirm password",
     submit: "Sign in",
     submitting: "Signing in…",
+    signup: "Create account",
+    signingUp: "Creating account…",
+    createAccount: "Create an account",
+    existingAccount: "Already have an account?",
+    fullNameRequired: "Enter your full name.",
+    passwordMismatch: "The passwords do not match.",
+    signupSuccess: "Your account has been created. You can now sign in. A school administrator must assign your school role before you can access school workspaces.",
+    roleNotice: "New accounts do not receive school permissions automatically. A school administrator must assign your role.",
     language: "Language",
     required: "Enter your email and password.",
   },
@@ -29,10 +45,22 @@ const copy = {
     eyebrow: "የስማርት ትምህርት ቤት አስተዳደር",
     title: "እንኳን ደህና መጡ",
     description: "ወደ ትምህርት ቤት የስራ ቦታዎ ይግቡ።",
+    signupTitle: "መለያ ይፍጠሩ",
+    signupDescription: "ለመጀመር የEduSphere መለያ ይፍጠሩ።",
+    fullName: "ሙሉ ስም",
     email: "ኢሜይል",
     password: "የይለፍ ቃል",
+    confirmPassword: "የይለፍ ቃሉን ያረጋግጡ",
     submit: "ግባ",
     submitting: "በመግባት ላይ…",
+    signup: "መለያ ይፍጠሩ",
+    signingUp: "መለያ በመፍጠር ላይ…",
+    createAccount: "መለያ ይፍጠሩ",
+    existingAccount: "መለያ አለዎት?",
+    fullNameRequired: "ሙሉ ስምዎን ያስገቡ።",
+    passwordMismatch: "የይለፍ ቃሎቹ አይዛመዱም።",
+    signupSuccess: "መለያዎ ተፈጥሯል። አሁን መግባት ይችላሉ። የትምህርት ቤት የስራ ቦታዎችን ለመጠቀም አስተዳዳሪ የተጠቃሚ ሚና መመደብ አለበት።",
+    roleNotice: "አዲስ መለያዎች የትምህርት ቤት ፈቃድ በራስ-ሰር አያገኙም። አስተዳዳሪ ሚና መመደብ አለበት።",
     language: "ቋንቋ",
     required: "ኢሜይልዎን እና የይለፍ ቃልዎን ያስገቡ።",
   },
@@ -40,15 +68,40 @@ const copy = {
 
 const t = computed(() => copy[language.value]);
 
+watch(() => route.name, () => {
+  errorMessage.value = "";
+  password.value = "";
+  confirmPassword.value = "";
+});
+
 async function submit() {
   errorMessage.value = "";
+  if (isSignup.value && !fullName.value.trim()) {
+    errorMessage.value = t.value.fullNameRequired;
+    return;
+  }
   if (!email.value.trim() || !password.value) {
     errorMessage.value = t.value.required;
+    return;
+  }
+  if (isSignup.value && password.value !== confirmPassword.value) {
+    errorMessage.value = t.value.passwordMismatch;
     return;
   }
 
   submitting.value = true;
   try {
+    if (isSignup.value) {
+      await registerAccount({
+        fullName: fullName.value.trim(),
+        email: email.value.trim(),
+        password: password.value,
+        preferredLanguage: language.value,
+      });
+      await router.replace({ name: "login", query: { registered: "1" } });
+      return;
+    }
+
     await signIn(email.value.trim(), password.value);
     const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/";
     const isInternalPath = redirect.startsWith("/") && !redirect.startsWith("//") && !redirect.startsWith("/\\");
@@ -74,22 +127,60 @@ async function submit() {
     <section class="login-card">
       <div class="login-mark" aria-hidden="true">E</div>
       <p class="login-eyebrow">{{ t.eyebrow }}</p>
-      <h1>{{ t.title }}</h1>
-      <p class="login-description">{{ t.description }}</p>
+      <h1>{{ isSignup ? t.signupTitle : t.title }}</h1>
+      <p class="login-description">{{ isSignup ? t.signupDescription : t.description }}</p>
 
       <form class="login-form" @submit.prevent="submit">
+        <label v-if="isSignup" for="full-name">{{ t.fullName }}</label>
+        <input
+          v-if="isSignup"
+          id="full-name"
+          v-model="fullName"
+          type="text"
+          autocomplete="name"
+          maxlength="150"
+          required
+          autofocus
+        />
         <label for="email">{{ t.email }}</label>
-        <input id="email" v-model="email" type="email" autocomplete="username" required autofocus />
+        <input id="email" v-model="email" type="email" autocomplete="email" maxlength="190" required :autofocus="!isSignup" />
         <label for="password">{{ t.password }}</label>
-        <input id="password" v-model="password" type="password" autocomplete="current-password" required />
+        <input
+          id="password"
+          v-model="password"
+          type="password"
+          :autocomplete="isSignup ? 'new-password' : 'current-password'"
+          :minlength="isSignup ? 12 : undefined"
+          required
+        />
+        <label v-if="isSignup" for="confirm-password">{{ t.confirmPassword }}</label>
+        <input
+          v-if="isSignup"
+          id="confirm-password"
+          v-model="confirmPassword"
+          type="password"
+          autocomplete="new-password"
+          minlength="12"
+          required
+        />
+        <p v-if="accountCreated" class="login-success" role="status">{{ t.signupSuccess }}</p>
+        <p v-if="isSignup" class="login-security">{{ t.roleNotice }}</p>
         <p v-if="errorMessage || authState.error" class="login-error" role="alert">
           {{ errorMessage || authState.error }}
         </p>
         <button class="login-submit" type="submit" :disabled="submitting">
-          {{ submitting ? t.submitting : t.submit }}
+          {{ submitting ? (isSignup ? t.signingUp : t.submitting) : (isSignup ? t.signup : t.submit) }}
         </button>
       </form>
-      <p class="login-security">Your session is protected by a secure, HttpOnly cookie.</p>
+      <p class="login-account-link">
+        <template v-if="isSignup">
+          {{ t.existingAccount }} <RouterLink to="/login">{{ t.submit }}</RouterLink>
+        </template>
+        <template v-else>
+          <RouterLink to="/signup">{{ t.createAccount }}</RouterLink>
+        </template>
+      </p>
+      <p v-if="!isSignup" class="login-security">Your session is protected by a secure, HttpOnly cookie.</p>
     </section>
   </main>
 </template>
@@ -113,5 +204,9 @@ async function submit() {
 .login-submit { margin-top: 12px; border: 0; border-radius: 8px; padding: 13px 16px; color: #fff; background: #536bd5; font: inherit; font-weight: 700; cursor: pointer; }
 .login-submit:disabled { opacity: .65; cursor: wait; }
 .login-error { margin: 3px 0; color: #b43e48; font-size: 13px; line-height: 1.5; }
+.login-success { margin: 3px 0; color: #24744d; font-size: 13px; line-height: 1.5; }
+.login-account-link { margin: 18px 0 0; color: #667085; font-size: 13px; text-align: center; }
+.login-account-link a { color: #435bc2; font-weight: 700; text-decoration: none; }
+.login-account-link a:hover { text-decoration: underline; }
 .login-security { margin: 21px 0 0; color: #8590a3; font-size: 11px; text-align: center; }
 </style>

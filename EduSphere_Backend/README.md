@@ -6,7 +6,8 @@ and production build instructions.
 ## API
 
 - `GET /api/v1/health` checks the API and MySQL connection.
-- `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`,
+- `POST /api/v1/auth/register` creates an account without assigning roles;
+  `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`,
   and `POST /api/v1/auth/change-password` implement cookie-based sessions.
 - `/api/v1/users`, `/api/v1/roles`, `/api/v1/permissions`, and
   `/api/v1/audit-logs` enforce backend permissions.

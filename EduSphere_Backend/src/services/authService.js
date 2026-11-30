@@ -25,6 +25,23 @@ function requireString(value, label, maxLength) {
   return value.trim();
 }
 
+function validateNewUser(input) {
+  const fullName = requireString(input.fullName, "Full name", 150);
+  const email = requireString(input.email, "Email", 190).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError(400, "INVALID_EMAIL", "A valid email address is required.");
+  }
+  validatePassword(input.password);
+  if (input.phone !== undefined && (typeof input.phone !== "string" || input.phone.length > 30)) {
+    throw new AppError(400, "INVALID_PHONE", "Phone number must be no more than 30 characters.");
+  }
+  const preferredLanguage = input.preferredLanguage || "en";
+  if (!["en", "am"].includes(preferredLanguage)) {
+    throw new AppError(400, "INVALID_LANGUAGE", "Preferred language must be 'en' or 'am'.");
+  }
+  return { fullName, email, phone: input.phone, password: input.password, preferredLanguage };
+}
+
 function ensureUniqueError(error, entity) {
   if (error.code === "ER_DUP_ENTRY") {
     throw new AppError(409, `${entity.toUpperCase()}_ALREADY_EXISTS`, `A ${entity} with that value already exists.`);
@@ -116,6 +133,16 @@ function createAuthService(repository) {
       });
     },
 
+    async recordRegistrationRateLimit({ ipAddress, requestId }) {
+      await repository.writeAudit({
+        action: "auth.register.rate_limited",
+        entityType: "authentication",
+        summary: { reason: "rate_limit" },
+        ipAddress,
+        requestId
+      });
+    },
+
     async changePassword({ user, currentPassword, newPassword, ipAddress, requestId }) {
       validatePassword(newPassword);
       const record = await repository.findUserByEmail(user.email);
@@ -136,26 +163,14 @@ function createAuthService(repository) {
     },
 
     async createUser(input, actor, request) {
-      const fullName = requireString(input.fullName, "Full name", 150);
-      const email = requireString(input.email, "Email", 190).toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        throw new AppError(400, "INVALID_EMAIL", "A valid email address is required.");
-      }
-      validatePassword(input.password);
-      if (input.phone !== undefined && (typeof input.phone !== "string" || input.phone.length > 30)) {
-        throw new AppError(400, "INVALID_PHONE", "Phone number must be no more than 30 characters.");
-      }
-      const preferredLanguage = input.preferredLanguage || "en";
-      if (!["en", "am"].includes(preferredLanguage)) {
-        throw new AppError(400, "INVALID_LANGUAGE", "Preferred language must be 'en' or 'am'.");
-      }
+      const { fullName, email, phone, password, preferredLanguage } = validateNewUser(input);
       validateIds(input.roleIds, "INVALID_ROLE_IDS", "Role IDs");
-      const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+      const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
       try {
         return await repository.createUser({
           fullName,
           email,
-          phone: input.phone,
+          phone,
           passwordHash,
           preferredLanguage,
           roleIds: input.roleIds,
@@ -165,6 +180,30 @@ function createAuthService(repository) {
             summary: { roleIds: input.roleIds },
             ipAddress: request.ipAddress,
             requestId: request.requestId
+          }
+        });
+      } catch (error) {
+        ensureUniqueError(error, "user");
+      }
+    },
+
+    async register(input) {
+      const { fullName, email, phone, password, preferredLanguage } = validateNewUser(input);
+      const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      try {
+        return await repository.createUser({
+          fullName,
+          email,
+          phone,
+          passwordHash,
+          preferredLanguage,
+          roleIds: [],
+          actorId: null,
+          audit: {
+            action: "auth.register.succeeded",
+            summary: {},
+            ipAddress: input.ipAddress,
+            requestId: input.requestId
           }
         });
       } catch (error) {
