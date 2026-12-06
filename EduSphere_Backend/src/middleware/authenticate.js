@@ -11,11 +11,12 @@ function readCookie(header, name) {
   return null;
 }
 
-function createAuthenticate(authService, cookieName) {
+function createAuthenticate(authService, cookieName, { optional = false } = {}) {
   return async function authenticate(req, res, next) {
     try {
       const token = readCookie(req.headers.cookie, cookieName);
       if (!token) {
+        if (optional) return next();
         throw new AppError(401, "UNAUTHENTICATED", "Authentication is required.");
       }
 

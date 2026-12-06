@@ -7,15 +7,22 @@ function createErrorHandler(logger = console) {
     }
 
     const malformedJson = error.type === "entity.parse.failed";
+    const multerFileTooLarge = error.code === "LIMIT_FILE_SIZE";
+    const multerLimit = error.name === "MulterError";
     const statusCode = error instanceof AppError
       ? error.statusCode
-      : malformedJson ? 400 : 500;
+      : multerFileTooLarge ? 413 : malformedJson || multerLimit ? 400 : 500;
     const code = error instanceof AppError
       ? error.code
-      : malformedJson ? "INVALID_JSON" : "INTERNAL_SERVER_ERROR";
+      : multerFileTooLarge ? "DOCUMENT_TOO_LARGE"
+        : malformedJson ? "INVALID_JSON"
+          : multerLimit ? "INVALID_UPLOAD" : "INTERNAL_SERVER_ERROR";
     const message = error instanceof AppError
       ? error.message
-      : malformedJson ? "The request body contains invalid JSON." : "An unexpected error occurred.";
+      : multerFileTooLarge ? "Each document must be no larger than 5 MB."
+        : malformedJson ? "The request body contains invalid JSON."
+          : multerLimit ? "The uploaded documents exceed the allowed upload limits."
+            : "An unexpected error occurred.";
 
     if (statusCode >= 500) {
       logger.error("Request failed:", error.cause || error);

@@ -125,8 +125,8 @@ const workspaces = [
 ]
 
 const workspacePermissions = {
-  admissions: ['admissions.read'],
-  students: ['students.read'],
+  admissions: ['admissions.read', 'admissions.review'],
+  students: ['students.read', 'students.manage', 'enrollments.read', 'enrollments.manage'],
   academics: ['academics.read', 'academics.manage'],
   teaching: ['teaching.read', 'teachers.manage'],
   attendance: ['attendance.read', 'attendance.assign'],
@@ -150,7 +150,9 @@ const selectedWorkspace = computed(() => workspaces.find((item) => item.id === a
 
 function openWorkspace(id) {
   activePage.value = id
-  if (id === 'academics') router.push({ name: 'academic-setup' })
+  if (id === 'admissions') router.push({ name: 'admissions' })
+  else if (id === 'students') router.push({ name: 'students' })
+  else if (id === 'academics') router.push({ name: 'academic-setup' })
   else if (['teaching', 'attendance'].includes(id)) router.push({ name: 'staff-management' })
 }
 

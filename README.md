@@ -2,9 +2,9 @@
 
 EduSphere is a school management system for a single high school serving Grades
 9–12. The supplied SRS and SDD are in [documentation/](./documentation/).
-Phase 2 implements authentication, account and role management, permission
-checks, audit events, and role-aware navigation; the remaining school workflows
-are not yet complete.
+Phases 2–4 implement authentication, access control, academic configuration,
+admissions, student records, enrollment, and role-aware navigation; other school
+workflows remain incomplete.
 
 ## Project layout
 
@@ -49,6 +49,10 @@ account (for example, open and execute them in MySQL Workbench):
 3. [`003_academic_structure_and_staff.sql`](./EduSphere_Backend/database/migrations/003_academic_structure_and_staff.sql)
    adds Phase 3 configuration permissions, term-date checks, section capacity
    enforcement, and one active attendance controller per section/year.
+4. [`004_admissions_enrollment.sql`](./EduSphere_Backend/database/migrations/004_admissions_enrollment.sql)
+   adds application tracking credentials, supporting-document metadata,
+   student/application linkage, enrollment type and allocation timestamps,
+   section-transfer history, and Registrar/Student permissions.
 
 Then grant the configured application account only the privileges it needs on
 that database. Migrations do not create database credentials or a default
@@ -70,7 +74,7 @@ Pop-Location
 
 ### 3. Bootstrap the first Super Admin
 
-After applying both migrations and configuring the backend `.env`, run
+After applying the schema migrations and configuring the backend `.env`, run
 `npm run bootstrap:super-admin` from `EduSphere_Backend` in an interactive
 terminal. It securely prompts for the initial account credentials and refuses
 to create another initial administrator when an active Super Admin exists.
@@ -141,6 +145,34 @@ Configuration changes are audited. Academic years, terms, sections, subjects,
 teacher profiles, teaching assignments, and attendance-controller assignments
 require their corresponding management permissions.
 
+## Phase 4 admissions and enrollment
+
+Public applicants can use `GET /api/v1/admission-grades`,
+`POST /api/v1/applications` (multipart upload), and
+`POST /api/v1/applications/track`. The submission response includes a
+one-time 256-bit tracking code; save it securely because it is not returned
+again. Supporting documents are restricted to PDF, JPEG, or PNG, are limited
+to 5 MB each and five files per application, and are stored under the backend's
+private `private_uploads/` directory by default. Set
+`PRIVATE_DOCUMENT_DIRECTORY` to use another non-public location.
+
+Authenticated endpoints provide Registrar application review and approval,
+protected document retrieval, direct student registration, student search and
+updates, year-specific enrollment, and section transfer. Approval creates the
+official student and optional initial enrollment in one database transaction.
+Backend permissions and record ownership are enforced independently of the
+frontend route guards. Section allocation follows the project owner's
+confirmed rule: confirmed-order round-robin across sections, skipping full
+sections without reshuffling existing allocations.
+
+Import
+[`phase4_admissions_enrollment.postman_collection.json`](./EduSphere_Backend/postman/phase4_admissions_enrollment.postman_collection.json)
+and run it against a test database after applying migration 004. Set
+`adminEmail` and `adminPassword`, and choose a local PDF/JPEG/PNG file for the
+multipart submission request. The collection creates a roleless test account,
+checks the forbidden decision response, approves the application, and verifies
+protected document and enrollment APIs.
+
 Import
 [`phase3_academic_staff.postman_collection.json`](./EduSphere_Backend/postman/phase3_academic_staff.postman_collection.json)
 in Postman to exercise Phase 3. Set `adminEmail` and `adminPassword`; the
@@ -175,23 +207,21 @@ Vite's preview server is for local verification, not production hosting.
 
 ## Current scope and decisions
 
-Authentication and access control are implemented for Phase 2. Phase 3
-implements academic configuration and teacher/attendance assignments.
-Admissions, enrollment workflows, school operations, and the other SRS modules
-are not complete. Do not expose the application as a complete production
+Phases 2–4 implement authentication/access control, academic configuration,
+admissions, student records, and enrollment workflows. Other SRS modules
+remain incomplete; do not expose the application as a complete production
 school system.
 
-Before implementing policy-dependent workflows, confirm the decisions called
-out in the SRS/SDD, including authentication/session strategy, admission and
-account activation policy, grading and promotion rules, attendance correction
-policy, school calendar, and section naming/capacity exceptions. The sample
-MySQL port is `3036`; confirm that it matches the intended local server.
+Remaining policy decisions in the SRS/SDD include account activation,
+grading/promotion rules, attendance correction policy, school calendar, and
+section naming/capacity exceptions. The SRS requires round-robin section
+allocation while the SDD illustrates fill-first allocation; the project owner
+confirmed round-robin for this implementation. The sample MySQL port is
+`3036`; confirm that it matches the intended local server.
 
-The existing migration is a useful initial schema, but should not yet be
-treated as a final SRS/SDD reconciliation. For example, the SRS lists enrollment
-type and allocation timestamp fields that are not in the migration; its
-grading-scheme scope differs from the SDD's subject-based scheme; and some
-summary/audit/transfer field names and status values differ. Confirm the
-intended model before changing or extending the migration. If migration 001 has
-already been applied to a shared database, preserve it and make corrections in
+The existing schema should not yet be treated as a final SRS/SDD
+reconciliation. For example, the SRS grading-scheme scope differs from the
+SDD's subject-based scheme, and some summary/audit/transfer field names and
+status values differ. Migration 004 is additive; if migration 001 has already
+been applied to a shared database, preserve it and make future corrections in
 a new migration.

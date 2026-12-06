@@ -33,6 +33,7 @@ const copy = {
     signingUp: "Creating account…",
     createAccount: "Create an account",
     existingAccount: "Already have an account?",
+    applicantLink: "Applying for admission?",
     fullNameRequired: "Enter your full name.",
     passwordMismatch: "The passwords do not match.",
     signupSuccess: "Your account has been created. You can now sign in. A school administrator must assign your school role before you can access school workspaces.",
@@ -57,6 +58,7 @@ const copy = {
     signingUp: "መለያ በመፍጠር ላይ…",
     createAccount: "መለያ ይፍጠሩ",
     existingAccount: "መለያ አለዎት?",
+    applicantLink: "ለመግቢያ ማመልከቻ እያቀረቡ ነው?",
     fullNameRequired: "ሙሉ ስምዎን ያስገቡ።",
     passwordMismatch: "የይለፍ ቃሎቹ አይዛመዱም።",
     signupSuccess: "መለያዎ ተፈጥሯል። አሁን መግባት ይችላሉ። የትምህርት ቤት የስራ ቦታዎችን ለመጠቀም አስተዳዳሪ የተጠቃሚ ሚና መመደብ አለበት።",
@@ -179,6 +181,9 @@ async function submit() {
         <template v-else>
           <RouterLink to="/signup">{{ t.createAccount }}</RouterLink>
         </template>
+      </p>
+      <p v-if="!isSignup" class="login-account-link">
+        {{ t.applicantLink }} <RouterLink to="/apply">Apply online</RouterLink>
       </p>
       <p v-if="!isSignup" class="login-security">Your session is protected by a secure, HttpOnly cookie.</p>
     </section>

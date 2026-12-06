@@ -17,11 +17,18 @@ const createAcademicController = require("./controllers/academicController");
 const createAcademicRepository = require("./repositories/academicRepository");
 const createAcademicService = require("./services/academicService");
 const createAcademicRoutes = require("./routes/v1/academicRoutes");
+const createAdmissionController = require("./controllers/admissionController");
+const createAdmissionRepository = require("./repositories/admissionRepository");
+const createAdmissionService = require("./services/admissionService");
+const createAdmissionRoutes = require("./routes/v1/admissionRoutes");
+const { createPrivateFileStore } = require("./utils/privateFileStore");
 
 function createApp({
   database = require("./config/database"),
   authRepository,
   academicService,
+  admissionService,
+  privateFileStore,
   logger = console,
   appConfig = config
 } = {}) {
@@ -37,6 +44,11 @@ function createApp({
   );
   const resolvedAcademicService = academicService || createAcademicService(createAcademicRepository(database));
   const academicController = createAcademicController(resolvedAcademicService);
+  const resolvedAdmissionService = admissionService || createAdmissionService(
+    createAdmissionRepository(database),
+    privateFileStore || createPrivateFileStore(appConfig.privateDocumentDirectory || config.privateDocumentDirectory)
+  );
+  const admissionController = createAdmissionController(resolvedAdmissionService);
 
   app.disable("x-powered-by");
   app.use(cors({ origin: appConfig.frontendOrigin, credentials: true }));
@@ -51,6 +63,7 @@ function createApp({
     authService,
     appConfig
   ));
+  app.use("/api/v1", createAdmissionRoutes(admissionController, authService, appConfig));
   app.use("/api/v1", createAcademicRoutes(academicController, authService, appConfig));
   app.use("/api/v1", createHealthRoutes(healthController));
   app.get("/api/health", healthController);

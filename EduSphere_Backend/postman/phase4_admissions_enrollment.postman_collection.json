@@ -1,0 +1,245 @@
+{
+  "info": {
+    "name": "EduSphere Phase 4 - Admissions and Enrollment",
+    "description": "Exercise public application submission and tracking, Registrar review, student records, and enrollment APIs. Apply the 004_admissions_enrollment.sql migration first. Configure adminEmail and adminPassword for a Super Admin. The applicant request needs a local PDF/JPEG/PNG file selected in Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "adminEmail", "value": "" },
+    { "key": "adminPassword", "value": "" },
+    { "key": "applicationId", "value": "" },
+    { "key": "applicationNumber", "value": "" },
+    { "key": "applicationAccessCode", "value": "" },
+    { "key": "documentId", "value": "" },
+    { "key": "gradeId", "value": "" },
+    { "key": "academicYearId", "value": "" },
+    { "key": "studentId", "value": "" },
+    { "key": "limitedUserEmail", "value": "" },
+    { "key": "limitedUserPassword", "value": "Phase4-Test-User-2026!" }
+  ],
+  "item": [
+    {
+      "name": "Login as Super Admin",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Super Admin login succeeds', () => pm.response.to.have.status(200));"
+        ]}
+      }]
+    },
+    {
+      "name": "List public admission grades",
+      "request": { "method": "GET", "url": "{{baseUrl}}/admission-grades" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Grades 9-12 are available', () => { pm.response.to.have.status(200); const rows = pm.response.json().data.grades; pm.expect(rows.map(row => row.gradeNumber)).to.eql([9, 10, 11, 12]); pm.collectionVariables.set('gradeId', rows[0].id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Submit public application with supporting file",
+      "request": {
+        "method": "POST",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "applicantName", "value": "Phase 4 Test Applicant {{$timestamp}}", "type": "text" },
+            { "key": "dateOfBirth", "value": "2012-01-02", "type": "text" },
+            { "key": "contactInformation", "value": "phase4-test@example.org", "type": "text" },
+            { "key": "requestedGradeId", "value": "{{gradeId}}", "type": "text" },
+            { "key": "documents", "type": "file", "src": "" },
+            { "key": "documentTypes", "value": "supporting_document", "type": "text" }
+          ]
+        },
+        "url": "{{baseUrl}}/applications"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Application remains pending and returns one-time tracking code', () => { pm.response.to.have.status(201); const data = pm.response.json().data; pm.expect(data.application.status).to.eql('Pending'); pm.expect(data.statusAccessCode).to.have.length(64); pm.collectionVariables.set('applicationId', data.application.id); pm.collectionVariables.set('applicationNumber', data.application.applicationNumber); pm.collectionVariables.set('applicationAccessCode', data.statusAccessCode); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Track application with private access code",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"applicationNumber\":\"{{applicationNumber}}\",\"accessCode\":\"{{applicationAccessCode}}\"}"
+        },
+        "url": "{{baseUrl}}/applications/track"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Applicant can track the application', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.application.status).to.eql('Pending'); });"
+        ]}
+      }]
+    },
+    {
+      "name": "List Registrar application queue",
+      "request": { "method": "GET", "url": "{{baseUrl}}/applications?limit=25&offset=0" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Authenticated reviewer can view the application queue', () => pm.response.to.have.status(200));"
+        ]}
+      }]
+    },
+    {
+      "name": "Create roleless test account",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"fullName\":\"Phase 4 Limited User\",\"email\":\"{{limitedUserEmail}}\",\"password\":\"{{limitedUserPassword}}\",\"preferredLanguage\":\"en\",\"roleIds\":[]}"
+        },
+        "url": "{{baseUrl}}/users"
+      },
+      "event": [{
+        "listen": "prerequest",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.collectionVariables.set('limitedUserEmail', 'phase4-limited-' + Date.now() + '@example.org');"
+        ]}
+      }, {
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('A roleless test user is created', () => pm.response.to.have.status(201));"
+        ]}
+      }]
+    },
+    {
+      "name": "Login as roleless test account",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{limitedUserEmail}}\",\"password\":\"{{limitedUserPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Roleless account can authenticate', () => pm.response.to.have.status(200));"
+        ]}
+      }]
+    },
+    {
+      "name": "Unauthorized user cannot decide an application",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"status\":\"Under Review\"}" },
+        "url": "{{baseUrl}}/applications/{{applicationId}}/decision"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Decision endpoint enforces admissions.review', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Restore Super Admin session",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Super Admin session is restored', () => pm.response.to.have.status(200));"
+        ]}
+      }]
+    },
+    {
+      "name": "Approve application and create official student record",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"Approved\",\"notes\":\"Approved in Phase 4 API test\",\"admissionDate\":\"2026-09-01\"}"
+        },
+        "url": "{{baseUrl}}/applications/{{applicationId}}/decision"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Approval creates a unique official student record', () => { pm.response.to.have.status(200); const data = pm.response.json().data; pm.expect(data.application.status).to.eql('Approved'); pm.expect(data.student.studentNumber).to.match(/^STU-/); pm.collectionVariables.set('studentId', data.student.id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "View application and protected supporting document",
+      "request": { "method": "GET", "url": "{{baseUrl}}/applications/{{applicationId}}" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Registrar can read document metadata without storage paths', () => { pm.response.to.have.status(200); const application = pm.response.json().data.application; if (application.documents.length) { pm.expect(application.documents[0].filePath).to.be.undefined; pm.collectionVariables.set('documentId', application.documents[0].id); } });"
+        ]}
+      }]
+    },
+    {
+      "name": "Download protected document",
+      "request": { "method": "GET", "url": "{{baseUrl}}/application-documents/{{documentId}}" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Application document retrieval is protected and successful for registrar', () => pm.response.to.have.status(200));"
+        ]}
+      }]
+    },
+    {
+      "name": "View students and enrollment history",
+      "request": { "method": "GET", "url": "{{baseUrl}}/students?limit=25&offset=0" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Student list returns no secret fields', () => { pm.response.to.have.status(200); const rows = pm.response.json().data.students; pm.expect(rows.every(row => !('passwordHash' in row) && !('token' in row))).to.eql(true); if (rows[0]) pm.collectionVariables.set('studentId', rows[0].id); });"
+        ]}
+      }]
+    },
+    {
+      "name": "View year-specific enrollments",
+      "request": { "method": "GET", "url": "{{baseUrl}}/enrollments?limit=25&offset=0" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Enrollment list includes allocation metadata', () => { pm.response.to.have.status(200); const rows = pm.response.json().data.enrollments; pm.expect(rows.every(row => row.allocationOrder !== undefined && row.allocatedAt !== undefined)).to.eql(true); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Logout",
+      "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Logout invalidates the server session', () => pm.response.to.have.status(200));"
+        ]}
+      }]
+    }
+  ]
+}

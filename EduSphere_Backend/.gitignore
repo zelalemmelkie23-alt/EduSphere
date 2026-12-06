@@ -2,5 +2,6 @@
 .env.*
 !.env.example
 uploads/
+private_uploads/
 logs/
 node_modules/
