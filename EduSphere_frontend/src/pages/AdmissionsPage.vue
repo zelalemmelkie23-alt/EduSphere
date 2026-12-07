@@ -87,7 +87,7 @@ async function downloadDocument(document) {
     link.href = url;
     link.download = document.originalName;
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (error) {
     errorMessage.value = error.message || "Unable to retrieve this document.";
   }
