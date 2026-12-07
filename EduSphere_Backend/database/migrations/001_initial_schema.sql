@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS user_roles (
   CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE RESTRICT,
   CONSTRAINT fk_user_roles_assigned_by FOREIGN KEY (assigned_by) REFERENCES users (id) ON DELETE SET NULL
-) ENGINE=InnoDB;
+) ENGINE=InnoDB; 
 
 CREATE TABLE IF NOT EXISTS role_permissions (
   role_id BIGINT UNSIGNED NOT NULL,
