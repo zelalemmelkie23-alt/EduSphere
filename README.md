@@ -8,7 +8,7 @@ workflows remain incomplete.
 
 ## Project layout
 
-- `EduSphere_frontend/` — Vue 3, Vite, Vue Router and the API connectivity UI.
+- `EduSphere_frontend/` — Vue 3, Vite, Vue Router, public landing page and role-aware workspaces.
 - `EduSphere_Backend/` — Express API, layered health check and MySQL access.
 - `EduSphere_Backend/database/migrations/` — versioned MySQL migration scripts.
 - `documentation/` — supplied SRS and SDD.
@@ -98,13 +98,14 @@ Set-Location EduSphere_frontend
 npm run dev
 ```
 
-Open `http://localhost:5173/` to sign in, or visit
-`http://localhost:5173/signup` to create an account. New accounts start without
-school roles or permissions; a school administrator must assign access before
-the account can use school workspaces. Visit
-`http://localhost:5173/health` for the standalone connectivity page. The
-dashboard status indicator and health page call `GET /api/v1/health`. A healthy
-response verifies both the API and its MySQL connection.
+Open `http://localhost:5173/` for the public EduSphere home page. Users can
+sign in at `/login` or request an account at `/signup`; passwords must be at
+least six characters. New registrations remain inactive and roleless until a
+Super Admin reviews the request, assigns one or more roles, and approves it in
+the User Management workspace. Pending accounts cannot sign in or access
+protected workspaces. Existing built-in roles and permissions determine access
+after approval. Visit `http://localhost:5173/health` for the standalone
+connectivity page.
 
 Authentication uses an eight-hour opaque server-side session. The browser
 receives only an `HttpOnly`, `SameSite=Strict` cookie, marked `Secure` in
@@ -122,14 +123,20 @@ differs from the example.
 Authentication endpoints include public `POST /api/v1/auth/register` (creates
 an account without roles), `POST /api/v1/auth/login`,
 `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, and
-`POST /api/v1/auth/change-password`. User administration uses
+`POST /api/v1/auth/change-password`. Registration requires a password of at
+least six characters and creates an inactive account without roles. User
+administration uses
 `GET/POST /api/v1/users`, `PATCH /api/v1/users/:id`, and
 `POST /api/v1/users/:id/password`. Role and permission endpoints include
 `GET/POST /api/v1/roles`, `PATCH /api/v1/roles/:id`,
 `PUT /api/v1/roles/:id/permissions`, and `GET/POST /api/v1/permissions`.
 `GET /api/v1/audit-logs` is permission-protected. Management operations enforce
 permissions on the backend; hiding frontend navigation is not an authorization
-control.
+control. Approving a pending account requires `PATCH /api/v1/users/:id` with
+`isActive: true` and one or more existing `roleIds`; the role assignment and
+activation are committed together, recording the acting administrator in
+`user_roles.assigned_by` and the database assignment time in
+`user_roles.assigned_at`.
 
 Phase 3 academic setup endpoints are `GET/POST /api/v1/academic-years`,
 `PATCH /api/v1/academic-years/:id`, `GET/POST /api/v1/terms`,

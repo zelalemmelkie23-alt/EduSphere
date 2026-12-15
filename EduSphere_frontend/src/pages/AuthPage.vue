@@ -13,7 +13,6 @@ const language = ref("en");
 const submitting = ref(false);
 const errorMessage = ref("");
 const isSignup = computed(() => route.name === "signup");
-const accountCreated = computed(() => route.query.registered === "1");
 
 const copy = {
   en: {
@@ -36,8 +35,8 @@ const copy = {
     applicantLink: "Applying for admission?",
     fullNameRequired: "Enter your full name.",
     passwordMismatch: "The passwords do not match.",
-    signupSuccess: "Your account has been created. You can now sign in. A school administrator must assign your school role before you can access school workspaces.",
     roleNotice: "New accounts do not receive school permissions automatically. A school administrator must assign your role.",
+    passwordTooShort: "Use a password with at least 6 characters.",
     language: "Language",
     required: "Enter your email and password.",
   },
@@ -61,8 +60,8 @@ const copy = {
     applicantLink: "ለመግቢያ ማመልከቻ እያቀረቡ ነው?",
     fullNameRequired: "ሙሉ ስምዎን ያስገቡ።",
     passwordMismatch: "የይለፍ ቃሎቹ አይዛመዱም።",
-    signupSuccess: "መለያዎ ተፈጥሯል። አሁን መግባት ይችላሉ። የትምህርት ቤት የስራ ቦታዎችን ለመጠቀም አስተዳዳሪ የተጠቃሚ ሚና መመደብ አለበት።",
     roleNotice: "አዲስ መለያዎች የትምህርት ቤት ፈቃድ በራስ-ሰር አያገኙም። አስተዳዳሪ ሚና መመደብ አለበት።",
+    passwordTooShort: "የይለፍ ቃሉ ቢያንስ 6 ቁምፊዎች ይኑሩት።",
     language: "ቋንቋ",
     required: "ኢሜይልዎን እና የይለፍ ቃልዎን ያስገቡ።",
   },
@@ -86,6 +85,10 @@ async function submit() {
     errorMessage.value = t.value.required;
     return;
   }
+  if (isSignup.value && password.value.length < 6) {
+    errorMessage.value = t.value.passwordTooShort;
+    return;
+  }
   if (isSignup.value && password.value !== confirmPassword.value) {
     errorMessage.value = t.value.passwordMismatch;
     return;
@@ -100,12 +103,12 @@ async function submit() {
         password: password.value,
         preferredLanguage: language.value,
       });
-      await router.replace({ name: "login", query: { registered: "1" } });
+      await router.replace({ name: "home", query: { registered: "1" } });
       return;
     }
 
     await signIn(email.value.trim(), password.value);
-    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/";
+    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard";
     const isInternalPath = redirect.startsWith("/") && !redirect.startsWith("//") && !redirect.startsWith("/\\");
     await router.replace(isInternalPath ? redirect : "/");
   } catch (error) {
@@ -119,7 +122,7 @@ async function submit() {
 <template>
   <main class="login-page" :class="{ 'amharic-ui': language === 'am' }">
     <header class="login-header">
-      <a class="login-brand" href="/">{{ t.brand }}</a>
+      <RouterLink class="login-brand" to="/">{{ t.brand }}</RouterLink>
       <div class="login-language" role="group" :aria-label="t.language">
         <button type="button" :class="{ selected: language === 'en' }" @click="language = 'en'">EN</button>
         <button type="button" :class="{ selected: language === 'am' }" @click="language = 'am'">አማ</button>
@@ -152,7 +155,7 @@ async function submit() {
           v-model="password"
           type="password"
           :autocomplete="isSignup ? 'new-password' : 'current-password'"
-          :minlength="isSignup ? 12 : undefined"
+          :minlength="isSignup ? 6 : undefined"
           required
         />
         <label v-if="isSignup" for="confirm-password">{{ t.confirmPassword }}</label>
@@ -162,10 +165,9 @@ async function submit() {
           v-model="confirmPassword"
           type="password"
           autocomplete="new-password"
-          minlength="12"
+          minlength="6"
           required
         />
-        <p v-if="accountCreated" class="login-success" role="status">{{ t.signupSuccess }}</p>
         <p v-if="isSignup" class="login-security">{{ t.roleNotice }}</p>
         <p v-if="errorMessage || authState.error" class="login-error" role="alert">
           {{ errorMessage || authState.error }}

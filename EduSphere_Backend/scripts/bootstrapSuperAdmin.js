@@ -51,11 +51,11 @@ function askPassword(label) {
 async function main() {
   const fullName = await ask("Administrator full name: ");
   const email = (await ask("Administrator email: ")).toLowerCase();
-  const password = await askPassword("Password (min 12 characters): ");
+  const password = await askPassword("Password (min 6 characters): ");
   const confirmation = await askPassword("Confirm password: ");
   if (password !== confirmation) throw new Error("Passwords do not match.");
-  if (password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
-    throw new Error("Password must be at least 12 characters and no more than 72 bytes.");
+  if (password.length < 6 || Buffer.byteLength(password, "utf8") > 72) {
+    throw new Error("Password must be at least 6 characters and no more than 72 bytes.");
   }
   if (!fullName || fullName.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190) {
     throw new Error("Enter a valid name and email address.");

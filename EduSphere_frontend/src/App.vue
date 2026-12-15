@@ -1,15 +1,12 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useHealthCheck } from './composables/useHealthCheck'
 import { authState, signOut } from './services/auth'
 
 const language = ref('en')
 const activePage = ref('dashboard')
 const logoutError = ref('')
 const router = useRouter()
-const { databaseStatus, connectionError, checkDatabase } = useHealthCheck()
-
 const copy = {
   en: {
     school: 'Smart School',
@@ -25,26 +22,19 @@ const copy = {
     records: 'Transfers & certificates',
     reports: 'Reports',
     administration: 'Administration',
-    healthPage: 'System health',
     logout: 'Sign out',
     logoutFailed: 'Unable to sign out. Please try again.',
     welcome: 'A clearer view of school life.',
     overview: 'Your school management workspace, designed around the academic year.',
     currentYear: 'CURRENT ACADEMIC YEAR',
     notConfigured: 'Not configured',
-    database: 'Database connection',
-    checking: 'Checking connection…',
-    connected: 'Connected',
-    disconnected: 'Not connected',
-    retry: 'Retry connection',
     modules: 'Your workspaces',
     modulesDescription: 'Move between the core areas of the school system.',
     open: 'Open workspace',
     comingSoon: 'Workspace setup is in progress',
-    comingSoonDescription: 'This area is defined in the system design and will be connected to the school database as its workflows are implemented.',
+    comingSoonDescription: 'This workspace brings together tools designed for your role.',
     setupHeading: 'A connected school, from admission to graduation.',
     setupDescription: 'Manage applications, academic records, attendance, and results in one secure place.',
-    setupNote: 'Your database connection is checked live. Add your local database settings to the backend .env file to bring the system online.',
     studentsNote: 'Official student records and year-by-year enrollment history.',
     admissionsNote: 'Review applications, verify documents, and register approved students.',
     academicsNote: 'Configure academic years, terms, grades, sections, and subjects.',
@@ -54,7 +44,7 @@ const copy = {
     timetableNote: 'Build class schedules and prevent teacher, section, and room conflicts.',
     recordsNote: 'Process student transfers and issue verified certificates.',
     reportsNote: 'Prepare enrollment, attendance, and academic reports.',
-    administrationNote: 'Manage access, system settings, audit history, and operations.',
+    administrationNote: 'Review account requests and assign secure school roles.',
     language: 'Language',
   },
   am: {
@@ -71,18 +61,12 @@ const copy = {
     records: 'ዝውውር እና ሰርተፊኬቶች',
     reports: 'ሪፖርቶች',
     administration: 'አስተዳደር',
-    healthPage: 'የስርዓት ጤና',
     logout: 'ውጣ',
     logoutFailed: 'መውጣት አልተቻለም። እንደገና ይሞክሩ።',
     welcome: 'የትምህርት ቤት ሕይወትን በግልጽ ይመልከቱ።',
     overview: 'በትምህርት ዘመኑ ላይ የተመሰረተ የትምህርት ቤት አስተዳደር መድረክ።',
     currentYear: 'የአሁኑ የትምህርት ዘመን',
     notConfigured: 'አልተዋቀረም',
-    database: 'የዳታቤዝ ግንኙነት',
-    checking: 'ግንኙነቱን በመፈተሽ ላይ…',
-    connected: 'ተገናኝቷል',
-    disconnected: 'አልተገናኘም',
-    retry: 'ግንኙነቱን እንደገና ይፈትሹ',
     modules: 'የስራ ቦታዎች',
     modulesDescription: 'በትምህርት ቤቱ ዋና ዋና የስራ ክፍሎች መካከል ይንቀሳቀሱ።',
     open: 'ይክፈቱ',
@@ -90,7 +74,6 @@ const copy = {
     comingSoonDescription: 'ይህ ክፍል በስርዓቱ ንድፍ ውስጥ ተካቷል፤ የስራ ሂደቶቹ ሲተገበሩ ከዳታቤዙ ጋር ይገናኛል።',
     setupHeading: 'ከምዝገባ እስከ ምረቃ የተገናኘ ትምህርት ቤት።',
     setupDescription: 'ማመልከቻዎችን፣ የትምህርት መዝገቦችን፣ ክትትልን እና ውጤቶችን በአንድ ደህንነቱ በተጠበቀ ቦታ ያስተዳድሩ።',
-    setupNote: 'የዳታቤዝ ግንኙነቱ በቀጥታ ይፈተሻል። ስርዓቱን ለማስኬድ በbackend .env ፋይል ውስጥ የአካባቢዎን የዳታቤዝ ቅንብር ያስገቡ።',
     studentsNote: 'ይፋዊ የተማሪ መዝገቦች እና የዓመት የምዝገባ ታሪክ።',
     admissionsNote: 'ማመልከቻዎችን ይገምግሙ፣ ሰነዶችን ያረጋግጡ እና የተፈቀዱ ተማሪዎችን ይመዝግቡ።',
     academicsNote: 'የትምህርት ዓመታትን፣ ወሰኖችን፣ ክፍሎችን እና ትምህርቶችን ያዋቅሩ።',
@@ -100,7 +83,7 @@ const copy = {
     timetableNote: 'የክፍል የጊዜ ሰሌዳ ያዘጋጁ እና የመምህር፣ ክፍል እና ቦታ ግጭቶችን ይከላከሉ።',
     recordsNote: 'የተማሪ ዝውውርን ያስተናግዱ እና የተረጋገጡ ሰርተፊኬቶችን ይስጡ።',
     reportsNote: 'የምዝገባ፣ የክትትል እና የትምህርት ሪፖርቶችን ያዘጋጁ።',
-    administrationNote: 'ፈቃዶችን፣ የስርዓት ቅንብሮችን፣ የኦዲት ታሪክን እና ስራዎችን ያስተዳድሩ።',
+    administrationNote: 'የመለያ ጥያቄዎችን ይገምግሙ እና የትምህርት ቤት ሚናዎችን ይመድቡ።',
     language: 'ቋንቋ',
   },
 }
@@ -154,6 +137,7 @@ function openWorkspace(id) {
   else if (id === 'students') router.push({ name: 'students' })
   else if (id === 'academics') router.push({ name: 'academic-setup' })
   else if (['teaching', 'attendance'].includes(id)) router.push({ name: 'staff-management' })
+  else if (id === 'administration') router.push({ name: 'user-management' })
 }
 
 async function logout() {
@@ -166,7 +150,6 @@ async function logout() {
   }
 }
 
-onMounted(checkDatabase)
 </script>
 
 <template>
@@ -206,10 +189,6 @@ onMounted(checkDatabase)
           <span class="nav-icon" :class="`icon-${item.icon}`" aria-hidden="true"></span>
           <span>{{ t[item.id] }}</span>
         </button>
-        <RouterLink class="nav-item" to="/health">
-          <span class="nav-icon icon-check" aria-hidden="true"></span>
-          <span>{{ t.healthPage }}</span>
-        </RouterLink>
       </nav>
 
       <div class="sidebar-bottom">
@@ -225,11 +204,6 @@ onMounted(checkDatabase)
     <main class="main-content">
       <header class="topbar">
         <div class="breadcrumb"><span>{{ t.school }}</span><span class="crumb-separator">/</span><strong>{{ selectedWorkspace ? t[activePage] : t.dashboard }}</strong></div>
-        <button class="connection-pill" :class="`status-${databaseStatus}`" :title="connectionError" @click="checkDatabase">
-          <span class="status-dot"></span>
-          <span>{{ t.database }}: {{ t[databaseStatus] || t.disconnected }}</span>
-          <span class="refresh-icon" aria-hidden="true">↻</span>
-        </button>
         <div class="account-area">
           <span class="account-name">{{ authState.user?.fullName }}</span>
           <button class="logout-button" type="button" @click="logout">{{ t.logout }}</button>
@@ -267,10 +241,6 @@ onMounted(checkDatabase)
               <span class="banner-kicker">EDUSPHERE</span>
               <h2>{{ t.setupHeading }}</h2>
               <p>{{ t.setupDescription }}</p>
-              <div class="banner-footnote">
-                <span class="info-mark">i</span>
-                <span>{{ t.setupNote }}</span>
-              </div>
             </div>
             <div class="banner-decoration decoration-one"></div>
             <div class="banner-decoration decoration-two"></div>
@@ -374,11 +344,6 @@ button { font: inherit; }
 .logout-button { border: 1px solid #e3e7ef; border-radius: 7px; padding: 7px 10px; color: #536bd5; background: #fff; font-size: 10px; font-weight: 700; cursor: pointer; }
 .logout-button:hover { border-color: #cfd6f6; background: #f7f8ff; }
 .logout-error { margin: 0; padding: 9px 42px; color: #b43e48; background: #fff1f1; font-size: 12px; }
-.connection-pill { display: flex; align-items: center; gap: 8px; border: 1px solid #e8ebf0; border-radius: 20px; padding: 7px 10px; color: #707a8b; background: #fff; font-size: 10px; cursor: pointer; }
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #d3a33c; }
-.status-connected .status-dot { background: #45ac80; box-shadow: 0 0 0 3px #45ac801a; }
-.status-disconnected .status-dot { background: #d16d69; }
-.refresh-icon { padding-left: 2px; color: #8b95a5; font-size: 15px; }
 .page-container { max-width: 1370px; margin: 0 auto; padding: 37px 42px 60px; }
 .welcome-row { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin-bottom: 26px; }
 .eyebrow { color: #6277d3; font-size: 9px; font-weight: 700; letter-spacing: 1.25px; }
@@ -444,7 +409,6 @@ h1,h2,p { margin-top: 0; }
   .account-name { display: none; }
   .account-area { gap: 5px; }
   .logout-button { padding: 7px; }
-  .connection-pill { max-width: 135px; gap: 6px; overflow: hidden; padding: 6px; font-size: 8px; white-space: nowrap; }
   .logout-error { padding: 8px 17px; }
   .page-container { padding: 24px 17px 40px; }
   .welcome-row { align-items: flex-start; flex-direction: column; }

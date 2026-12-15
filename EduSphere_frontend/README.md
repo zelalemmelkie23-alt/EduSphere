@@ -1,6 +1,7 @@
 # EduSphere frontend
 
-Vue 3 + Vite frontend with Vue Router. For complete setup, environment
+Vue 3 + Vite frontend with a public EduSphere landing page, pending-account
+registration, and role-aware workspaces. For complete setup, environment
 configuration, backend commands, and database migration instructions, see the
 repository [README](../README.md).
 
@@ -14,5 +15,5 @@ npm run preview
 ```
 
 Set `VITE_API_URL` in `.env` to the versioned API base URL (default:
-`http://localhost:3000/api/v1`). The `/health` page checks the API and database
-connection.
+`http://localhost:3000/api/v1`). New accounts remain pending until an
+administrator approves them and assigns a role.

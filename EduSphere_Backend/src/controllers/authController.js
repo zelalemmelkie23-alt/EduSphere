@@ -29,7 +29,7 @@ function createAuthController(authService, { cookieName, secureCookie }) {
         ...requestInfo(req)
       });
       res.status(201).json({
-        message: "Account created. Sign in to continue.",
+        message: "Account request submitted. Access will be enabled after administrator approval.",
         data: { user }
       });
     },

@@ -1,7 +1,7 @@
 const AppError = require("../errors/AppError");
 
-function mapIdentity(user, roles, permissions) {
-  return {
+function mapIdentity(user, roleAssignments, permissions, includeRoleAssignments = false) {
+  const identity = {
     id: Number(user.id),
     fullName: user.full_name,
     email: user.email,
@@ -9,22 +9,30 @@ function mapIdentity(user, roles, permissions) {
     preferredLanguage: user.preferred_language,
     isActive: Boolean(user.is_active),
     lastLoginAt: user.last_login_at,
-    roles: [...new Set(roles)],
+    roles: [...new Set(roleAssignments.map((assignment) => assignment.name))],
+    roleIds: roleAssignments.map((assignment) => assignment.id),
+    ...(includeRoleAssignments ? { roleAssignments } : {}),
     permissions: [...new Set(permissions)]
   };
+  return identity;
 }
 
 function createAuthRepository(database) {
-  async function getRoles(userId, executor = database) {
+  async function getRoleAssignments(userId, executor = database) {
     const [rows] = await executor.query(
-      `SELECT r.name
+      `SELECT r.id, r.name, ur.assigned_by, ur.assigned_at
        FROM user_roles ur
        JOIN roles r ON r.id = ur.role_id
        WHERE ur.user_id = ?
        ORDER BY r.name`,
       [userId]
     );
-    return rows.map((row) => row.name);
+    return rows.map((row) => ({
+      id: Number(row.id),
+      name: row.name,
+      assignedBy: row.assigned_by === null ? null : Number(row.assigned_by),
+      assignedAt: row.assigned_at
+    }));
   }
 
   async function getPermissions(userId, executor = database) {
@@ -40,12 +48,12 @@ function createAuthRepository(database) {
     return rows.map((row) => row.name);
   }
 
-  async function getIdentity(user, executor = database) {
-    const [roles, permissions] = await Promise.all([
-      getRoles(user.id, executor),
+  async function getIdentity(user, executor = database, { includeRoleAssignments = false } = {}) {
+    const [roleAssignments, permissions] = await Promise.all([
+      getRoleAssignments(user.id, executor),
       getPermissions(user.id, executor)
     ]);
-    return mapIdentity(user, roles, permissions);
+    return mapIdentity(user, roleAssignments, permissions, includeRoleAssignments);
   }
 
   async function insertAudit({
@@ -204,23 +212,23 @@ function createAuthRepository(database) {
       const [rows] = await database.query(
         `SELECT id, full_name, email, phone, preferred_language,
                 is_active, last_login_at, created_at, updated_at
-         FROM users ORDER BY id LIMIT ? OFFSET ?`,
+         FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         [limit, offset]
       );
       return Promise.all(rows.map(async (user) => {
-        const identity = await getIdentity(user);
+        const identity = await getIdentity(user, database, { includeRoleAssignments: true });
         return { ...identity, createdAt: user.created_at, updatedAt: user.updated_at };
       }));
     },
 
-    async createUser({ fullName, email, phone, passwordHash, preferredLanguage, roleIds, actorId, audit }) {
+    async createUser({ fullName, email, phone, passwordHash, preferredLanguage, roleIds, actorId, audit, isActive = true }) {
       return withTransaction(async (connection) => {
         const roleId = await lockSuperAdminRole(connection);
         const [result] = await connection.query(
           `INSERT INTO users
            (full_name, email, phone, password_hash, preferred_language, is_active)
-           VALUES (?, ?, ?, ?, ?, TRUE)`,
-          [fullName, email, phone || null, passwordHash, preferredLanguage || "en"]
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [fullName, email, phone || null, passwordHash, preferredLanguage || "en", isActive]
         );
         const userId = Number(result.insertId);
         if (!userId) throw new AppError(500, "USER_CREATE_FAILED", "The user account could not be created.");
@@ -231,7 +239,7 @@ function createAuthRepository(database) {
         }
         await insertAudit({ ...audit, actorUserId: actorId, entityType: "user", entityId: userId }, connection);
         const user = await getUserById(userId, connection);
-        return getIdentity(user, connection);
+        return getIdentity(user, connection, { includeRoleAssignments: true });
       });
     },
 
@@ -240,6 +248,18 @@ function createAuthRepository(database) {
         const superAdminRoleId = await lockSuperAdminRole(connection);
         const user = await getUserById(userId, connection);
         if (!user) throw new AppError(404, "USER_NOT_FOUND", "The requested user was not found.");
+        if (!user.is_active && updates.isActive === true) {
+          const hasRequestedRoles = Array.isArray(updates.roleIds) && updates.roleIds.length > 0;
+          const hasExistingRoles = updates.roleIds === undefined
+            ? (await connection.query(
+              "SELECT 1 FROM user_roles WHERE user_id = ? LIMIT 1",
+              [userId]
+            ))[0].length > 0
+            : false;
+          if (!hasRequestedRoles && !hasExistingRoles) {
+            throw new AppError(409, "ROLE_REQUIRED_FOR_APPROVAL", "Assign at least one role before approving this account.");
+          }
+        }
 
         const activeAdmins = await getActiveSuperAdmins(connection, superAdminRoleId);
         const currentIsAdmin = activeAdmins.includes(Number(userId));
@@ -288,7 +308,7 @@ function createAuthRepository(database) {
         }
         await insertAudit({ ...audit, actorUserId: actorId, entityType: "user", entityId: userId }, connection);
         const updated = await getUserById(userId, connection);
-        return getIdentity(updated, connection);
+        return getIdentity(updated, connection, { includeRoleAssignments: true });
       });
     },
 

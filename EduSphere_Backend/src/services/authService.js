@@ -13,8 +13,8 @@ function validateIds(ids, code, label) {
 }
 
 function validatePassword(password) {
-  if (typeof password !== "string" || password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
-    throw new AppError(400, "INVALID_PASSWORD", "Passwords must be at least 12 characters and no more than 72 bytes.");
+  if (typeof password !== "string" || password.length < 6 || Buffer.byteLength(password, "utf8") > 72) {
+    throw new AppError(400, "INVALID_PASSWORD", "Passwords must be at least 6 characters and no more than 72 bytes.");
   }
 }
 
@@ -198,6 +198,7 @@ function createAuthService(repository) {
           passwordHash,
           preferredLanguage,
           roleIds: [],
+          isActive: false,
           actorId: null,
           audit: {
             action: "auth.register.succeeded",

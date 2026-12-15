@@ -24,13 +24,24 @@ function createMemoryRepository(users) {
   const permissions = [
     { id: 1, name: "users.manage", module: "users" },
     { id: 2, name: "roles.manage", module: "roles" },
-    { id: 3, name: "attendance.read", module: "attendance" }
+    { id: 3, name: "attendance.read", module: "attendance" },
+    { id: 4, name: "academics.read", module: "academics" }
   ];
-  const rolePermissions = new Map([[1, new Set([1, 2, 3])], [2, new Set()], [3, new Set([3])]]);
+  const rolePermissions = new Map([[1, new Set([1, 2, 3, 4])], [2, new Set([4])], [3, new Set([3])]]);
 
-  function identity(user) {
-    if (!user || !user.is_active) return null;
-    const userRoles = roles.filter((role) => user.roleIds.includes(role.id)).map((role) => role.name).sort();
+  function roleAssignments(user) {
+    return user.roleIds.map((id) => ({
+      id,
+      name: roles.find((role) => role.id === id)?.name,
+      assignedBy: user.assignedBy?.[id] ?? null,
+      assignedAt: user.assignedAt?.[id] ?? null
+    }));
+  }
+
+  function identity(user, { includeInactive = false, includeRoleAssignments = false } = {}) {
+    if (!user || (!user.is_active && !includeInactive)) return null;
+    const assignments = roleAssignments(user);
+    const userRoles = assignments.map((assignment) => assignment.name).sort();
     const userPermissions = [...new Set(user.roleIds.flatMap((id) =>
       [...(rolePermissions.get(id) || [])].map((permissionId) =>
         permissions.find((permission) => permission.id === permissionId)?.name
@@ -44,6 +55,8 @@ function createMemoryRepository(users) {
       preferredLanguage: user.preferred_language,
       isActive: user.is_active,
       roles: userRoles,
+      roleIds: assignments.map((assignment) => assignment.id),
+      ...(includeRoleAssignments ? { roleAssignments: assignments } : {}),
       permissions: userPermissions
     };
   }
@@ -78,7 +91,8 @@ function createMemoryRepository(users) {
       user.last_login_at = new Date();
     },
     writeAudit: async (event) => audit(event),
-    listUsers: async (limit, offset) => users.slice(offset, offset + limit).map((user) => identity(user)),
+    listUsers: async (limit, offset) => users.slice(offset, offset + limit).map((user) =>
+      identity(user, { includeInactive: true, includeRoleAssignments: true })),
     createUser: async (input) => {
       if (users.some((user) => user.email === input.email)) {
         const error = new Error("Duplicate email");
@@ -92,17 +106,23 @@ function createMemoryRepository(users) {
         phone: input.phone,
         password_hash: input.passwordHash,
         preferred_language: input.preferredLanguage,
-        is_active: true,
-        roleIds: input.roleIds
+        is_active: input.isActive ?? true,
+        roleIds: input.roleIds,
+        assignedBy: Object.fromEntries(input.roleIds.map((roleId) => [roleId, input.actorId])),
+        assignedAt: Object.fromEntries(input.roleIds.map((roleId) => [roleId, new Date().toISOString()]))
       };
       users.push(user);
       audit({ ...input.audit, actorUserId: input.actorId, entityType: "user", entityId: user.id });
-      return identity(user);
+      return identity(user, { includeInactive: true, includeRoleAssignments: true });
     },
     updateUser: async (id, updates, actorId, event) => {
       const user = users.find((candidate) => candidate.id === id);
       if (!user) {
         throw new AppError(404, "USER_NOT_FOUND", "The requested user was not found.");
+      }
+      const resultingRoleIds = updates.roleIds === undefined ? user.roleIds : updates.roleIds;
+      if (!user.is_active && updates.isActive === true && !resultingRoleIds.length) {
+        throw new AppError(409, "ROLE_REQUIRED_FOR_APPROVAL", "Assign at least one role before approving this account.");
       }
       const hasSuperAdmin = (updates.roleIds || user.roleIds).includes(1);
       const remainsActive = updates.isActive ?? user.is_active;
@@ -111,7 +131,11 @@ function createMemoryRepository(users) {
         throw new AppError(409, "LAST_ACTIVE_SUPER_ADMIN", "The last active Super Admin cannot be deactivated or removed.");
       }
       Object.assign(user, updates);
-      if (updates.roleIds) user.roleIds = updates.roleIds;
+      if (updates.roleIds) {
+        user.roleIds = updates.roleIds;
+        user.assignedBy = Object.fromEntries(updates.roleIds.map((roleId) => [roleId, actorId]));
+        user.assignedAt = Object.fromEntries(updates.roleIds.map((roleId) => [roleId, new Date().toISOString()]));
+      }
       if (updates.fullName !== undefined) user.full_name = updates.fullName;
       if (updates.email !== undefined) user.email = updates.email;
       if (updates.phone !== undefined) user.phone = updates.phone;
@@ -122,7 +146,7 @@ function createMemoryRepository(users) {
         deleteSessionsForUser(id);
       }
       audit({ ...event, actorUserId: actorId, entityType: "user", entityId: id });
-      return identity(user) || { id, isActive: false, roles: [], permissions: [] };
+      return identity(user, { includeRoleAssignments: true }) || { id, isActive: false, roles: [], permissions: [] };
     },
     listRoles: async () => roles,
     createRole: async ({ name, description, actorId, audit: event }) => {
@@ -275,6 +299,13 @@ test("protected endpoints reject anonymous and unauthorized requests", async (t)
   const forbidden = await fetch(`${url}/api/v1/users`, { headers: { cookie } });
   assert.equal(forbidden.status, 403);
   assert.equal((await forbidden.json()).error.code, "FORBIDDEN");
+  const approvalForbidden = await fetch(`${url}/api/v1/users/3`, {
+    method: "PATCH",
+    headers: { cookie, "content-type": "application/json", origin: appConfig.frontendOrigin },
+    body: JSON.stringify({ isActive: true, roleIds: [2] })
+  });
+  assert.equal(approvalForbidden.status, 403);
+  assert.equal((await approvalForbidden.json()).error.code, "FORBIDDEN");
 });
 
 test("authenticated admin can manage users, roles, permissions, and audit records", async (t) => {
@@ -358,7 +389,7 @@ test("attendance permission is separate from the teacher role and multiple roles
   assert.equal(createTeacherResponse.status, 201);
   const user = (await createTeacherResponse.json()).data.user;
   assert.deepEqual(user.roles, ["Attendance Controller", "Teacher"]);
-  assert.deepEqual(user.permissions, ["attendance.read"]);
+  assert.deepEqual(user.permissions, ["academics.read", "attendance.read"]);
 });
 
 test("password changes require the current password and revoke existing sessions", async (t) => {
@@ -509,7 +540,7 @@ test("state-changing cookie requests reject an unexpected Origin", async (t) => 
   assert.equal((await response.json()).error.code, "INVALID_ORIGIN");
 });
 
-test("public registration creates a roleless account that can sign in", async (t) => {
+test("public registration stays pending until an administrator assigns a role and approves it", async (t) => {
   const { url, authRepository } = await setup(t);
   const response = await fetch(`${url}/api/v1/auth/register`, {
     method: "POST",
@@ -517,7 +548,7 @@ test("public registration creates a roleless account that can sign in", async (t
     body: JSON.stringify({
       fullName: "New School User",
       email: " New.User@Example.Test ",
-      password: "a strong enrollment pass",
+      password: "123456",
       preferredLanguage: "am",
       roleIds: [1]
     })
@@ -527,23 +558,66 @@ test("public registration creates a roleless account that can sign in", async (t
   assert.equal(response.status, 201);
   assert.equal(payload.data.user.email, "new.user@example.test");
   assert.equal(payload.data.user.preferredLanguage, "am");
+  assert.equal(payload.data.user.isActive, false);
   assert.deepEqual(payload.data.user.roles, []);
+  assert.deepEqual(payload.data.user.roleIds, []);
   assert.deepEqual(payload.data.user.permissions, []);
   assert.equal(response.headers.get("set-cookie"), null);
   assert.equal(authRepository.sessions.size, 0);
   assert.equal(authRepository.auditLogs.at(-1).action, "auth.register.succeeded");
 
+  const pendingLogin = await login(url, "NEW.USER@example.test", "123456");
+  assert.equal(pendingLogin.response.status, 401);
+  assert.equal(pendingLogin.response.headers.get("set-cookie"), null);
+  assert.equal(authRepository.sessions.size, 0);
+
+  const adminCookie = (await login(url)).response.headers.get("set-cookie").split(";")[0];
+  const activateExisting = await fetch(`${url}/api/v1/users/3`, {
+    method: "PATCH",
+    headers: { cookie: adminCookie, "content-type": "application/json", origin: appConfig.frontendOrigin },
+    body: JSON.stringify({ isActive: true })
+  });
+  assert.equal(activateExisting.status, 200);
+  assert.deepEqual((await activateExisting.json()).data.user.roles, ["Teacher"]);
+
+  const pendingUsers = await fetch(`${url}/api/v1/users`, { headers: { cookie: adminCookie } });
+  assert.equal(pendingUsers.status, 200);
+  const pendingUser = (await pendingUsers.json()).data.users.find((user) => user.email === "new.user@example.test");
+  assert.equal(pendingUser.isActive, false);
+  assert.deepEqual(pendingUser.roleIds, []);
+
+  const approve = (body) => fetch(`${url}/api/v1/users/${payload.data.user.id}`, {
+    method: "PATCH",
+    headers: { cookie: adminCookie, "content-type": "application/json", origin: appConfig.frontendOrigin },
+    body: JSON.stringify(body)
+  });
+  const missingRole = await approve({ isActive: true, roleIds: [] });
+  assert.equal(missingRole.status, 409);
+  assert.equal((await missingRole.json()).error.code, "ROLE_REQUIRED_FOR_APPROVAL");
+
+  const approval = await approve({ isActive: true, roleIds: [2] });
+  assert.equal(approval.status, 200);
+  const approvedUser = (await approval.json()).data.user;
+  assert.equal(approvedUser.isActive, true);
+  assert.deepEqual(approvedUser.roles, ["Teacher"]);
+  assert.deepEqual(approvedUser.roleIds, [2]);
+  assert.equal(approvedUser.roleAssignments[0].assignedBy, 1);
+  assert.ok(approvedUser.roleAssignments[0].assignedAt);
+
   const { response: loginResponse, payload: loginPayload } = await login(
     url,
     "NEW.USER@example.test",
-    "a strong enrollment pass"
+    "123456"
   );
   assert.equal(loginResponse.status, 200);
-  assert.deepEqual(loginPayload.data.user.roles, []);
+  assert.deepEqual(loginPayload.data.user.roles, ["Teacher"]);
+  assert.equal("roleAssignments" in loginPayload.data.user, false);
   const cookie = loginResponse.headers.get("set-cookie").split(";")[0];
   const meResponse = await fetch(`${url}/api/v1/auth/me`, { headers: { cookie } });
   assert.equal(meResponse.status, 200);
   assert.equal((await meResponse.json()).data.user.email, "new.user@example.test");
+  const dashboardDataResponse = await fetch(`${url}/api/v1/academic-years`, { headers: { cookie } });
+  assert.equal(dashboardDataResponse.status, 200);
   const protectedResponse = await fetch(`${url}/api/v1/users`, { headers: { cookie } });
   assert.equal(protectedResponse.status, 403);
 });
@@ -562,6 +636,14 @@ test("registration validates input and rejects duplicate email addresses", async
   });
   assert.equal(invalid.status, 400);
   assert.equal((await invalid.json()).error.code, "INVALID_EMAIL");
+
+  const shortPassword = await register({
+    fullName: "Short Password",
+    email: "short-password@example.test",
+    password: "12345"
+  });
+  assert.equal(shortPassword.status, 400);
+  assert.equal((await shortPassword.json()).error.code, "INVALID_PASSWORD");
 
   const existing = await register({
     fullName: "Duplicate User",
