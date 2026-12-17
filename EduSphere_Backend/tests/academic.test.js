@@ -14,7 +14,7 @@ const appConfig = {
   secureSessionCookie: false
 };
 
-function createTestApp(t, { permissions = [], service } = {}) {
+function createTestApp(t, { permissions = [], roles = [], service } = {}) {
   const calls = [];
   const resolvedService = service || {
     async list(entity, query) {
@@ -40,7 +40,7 @@ function createTestApp(t, { permissions = [], service } = {}) {
       findSession: async (hash) => hash === sessionHash ? {
         id: 17,
         fullName: "Test Admin",
-        roles: [],
+        roles,
         permissions
       } : null
     },

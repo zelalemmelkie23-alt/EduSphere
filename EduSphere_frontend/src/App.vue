@@ -113,7 +113,7 @@ const workspacePermissions = {
   academics: ['academics.read', 'academics.manage'],
   teaching: ['teaching.read', 'teachers.manage'],
   attendance: ['attendance.read', 'attendance.assign'],
-  assessments: ['assessments.read'],
+  assessments: ['assessments.read', 'results.review', 'results.publish', 'students.read'],
   timetable: ['timetable.read'],
   records: ['records.read'],
   reports: ['reports.read'],
@@ -137,6 +137,7 @@ function openWorkspace(id) {
   else if (id === 'students') router.push({ name: 'students' })
   else if (id === 'academics') router.push({ name: 'academic-setup' })
   else if (['teaching', 'attendance'].includes(id)) router.push({ name: 'staff-management' })
+  else if (id === 'assessments') router.push({ name: 'assessments-results' })
   else if (id === 'administration') router.push({ name: 'user-management' })
 }
 

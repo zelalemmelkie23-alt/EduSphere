@@ -1,0 +1,174 @@
+{
+  "info": {
+    "name": "EduSphere Phase 6 — Assessments and Results",
+    "description": "Exercise anonymous access rejection and invalid mark validation. Apply migrations 001–005 first and use a test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "teacherEmail", "value": "" },
+    { "key": "teacherPassword", "value": "" },
+    { "key": "teacherCookie", "value": "" },
+    { "key": "assessmentId", "value": "1" },
+    { "key": "enrollmentId", "value": "1" },
+    { "key": "invalidScore", "value": "21" }
+  ],
+  "item": [
+    {
+      "name": "Unauthenticated assessment list is rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/assessments"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Anonymous access is rejected', () => pm.response.to.have.status(401));"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Unauthenticated mark entry is rejected",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"marks\":[{\"enrollmentId\":{{enrollmentId}},\"score\":-1}]}"
+        },
+        "url": "{{baseUrl}}/assessments/{{assessmentId}}/marks"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Anonymous mark entry is rejected', () => pm.response.to.have.status(401));"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Teacher login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{teacherEmail}}\",\"password\":\"{{teacherPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Teacher login succeeds', () => pm.response.to.have.status(200));",
+            "const cookie = pm.response.headers.get('Set-Cookie');",
+            "const match = cookie && cookie.match(/edusphere_session=([^;]+)/);",
+            "if (match) pm.collectionVariables.set('teacherCookie', `edusphere_session=${match[1]}`);"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Load assessment maximum",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Cookie", "value": "{{teacherCookie}}" }
+        ],
+        "url": "{{baseUrl}}/assessments/{{assessmentId}}/marks"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Assessment roster is accessible', () => pm.response.to.have.status(200));",
+            "if (pm.response.code === 200) {",
+            "  const maxScore = Number(pm.response.json().data.assessment.maxScore);",
+            "  pm.collectionVariables.set('invalidScore', (maxScore + 0.01).toFixed(2));",
+            "}"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Negative mark is rejected",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cookie", "value": "{{teacherCookie}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"marks\":[{\"enrollmentId\":{{enrollmentId}},\"score\":-1}]}"
+        },
+        "url": "{{baseUrl}}/assessments/{{assessmentId}}/marks"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Negative marks are rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('INVALID_DECIMAL'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Mark above assessment maximum is rejected",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cookie", "value": "{{teacherCookie}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"marks\":[{\"enrollmentId\":{{enrollmentId}},\"score\":{{invalidScore}}}]}"
+        },
+        "url": "{{baseUrl}}/assessments/{{assessmentId}}/marks"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Marks above the assessment maximum are rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('MARK_EXCEEDS_MAXIMUM'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Duplicate enrollment marks in one request are rejected",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cookie", "value": "{{teacherCookie}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"marks\":[{\"enrollmentId\":{{enrollmentId}},\"score\":1},{\"enrollmentId\":{{enrollmentId}},\"score\":2}]}"
+        },
+        "url": "{{baseUrl}}/assessments/{{assessmentId}}/marks"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Duplicate enrollment marks are rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('DUPLICATE_MARK_IN_REQUEST'); });"
+          ]
+        }
+      }]
+    }
+  ]
+}

@@ -28,9 +28,9 @@ function createErrorHandler(logger = console) {
       logger.error("Request failed:", error.cause || error);
     }
 
-    res.status(statusCode).json({
-      error: { code, message }
-    });
+    const responseError = { code, message };
+    if (error instanceof AppError && error.details !== undefined) responseError.details = error.details;
+    res.status(statusCode).json({ error: responseError });
   };
 }
 

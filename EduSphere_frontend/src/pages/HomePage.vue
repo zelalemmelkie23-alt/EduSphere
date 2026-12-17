@@ -1,9 +1,22 @@
 <script setup>
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
+import { authState, initializeAuth } from "../services/auth";
 
 const route = useRoute();
 const registered = computed(() => route.query.registered === "1");
+const authenticated = computed(() => Boolean(authState.user));
+const primaryPath = computed(() => authenticated.value ? "/dashboard" : registered.value ? "/apply" : "/signup");
+const primaryLabel = computed(() => authenticated.value ? "Open dashboard" : registered.value ? "Apply for admission" : "Create account");
+const authNotice = ref("");
+
+onMounted(async () => {
+  try {
+    await initializeAuth();
+  } catch (error) {
+    authNotice.value = error instanceof Error ? error.message : "Unable to verify your sign-in status.";
+  }
+});
 
 const features = [
   { icon: "01", title: "A clear view of every learner", description: "Keep student records, enrollment history, and progress connected throughout the school year." },
@@ -38,15 +51,24 @@ const services = [
           <a href="#services">Services</a>
         </div>
         <div class="landing-actions">
-          <RouterLink class="landing-login" to="/login">Log in</RouterLink>
-          <RouterLink class="landing-register" to="/signup">Create account</RouterLink>
+          <RouterLink class="landing-login" to="/apply">Apply for admission</RouterLink>
+          <template v-if="authenticated">
+            <RouterLink class="landing-register" to="/dashboard">Open dashboard</RouterLink>
+          </template>
+          <template v-else-if="!registered">
+            <RouterLink class="landing-login" to="/login">Log in</RouterLink>
+            <RouterLink class="landing-register" to="/signup">Create account</RouterLink>
+          </template>
+          <RouterLink v-else class="landing-register" to="/application-status">Check application</RouterLink>
         </div>
       </nav>
     </header>
 
     <div v-if="registered" class="registration-notice" role="status">
-      Your account request is in. A Super Admin will review it and assign your school role before workspace access is enabled.
+      Your account request is in. A Super Admin will assign your school role. If you have not applied for admission, you can submit an application now.
+      <RouterLink to="/apply">Apply for admission</RouterLink>
     </div>
+    <div v-else-if="authNotice" class="registration-notice" role="alert">{{ authNotice }}</div>
 
     <section class="hero-section">
       <div class="hero-inner">
@@ -55,8 +77,9 @@ const services = [
           <h1>Every part of school life, <em>in sync.</em></h1>
           <p class="hero-description">A thoughtful school management platform that gives educators more time for what matters most: helping every learner thrive.</p>
           <div class="hero-actions">
-            <RouterLink class="button-primary" to="/signup">Get started <span aria-hidden="true">→</span></RouterLink>
-            <a class="button-secondary" href="#platform"><span class="play-icon" aria-hidden="true">↓</span> Explore the platform</a>
+            <RouterLink class="button-primary" :to="primaryPath">{{ primaryLabel }} <span aria-hidden="true">→</span></RouterLink>
+            <RouterLink v-if="!authenticated && !registered" class="button-secondary" to="/apply">Apply for admission</RouterLink>
+            <a v-else class="button-secondary" href="#platform"><span class="play-icon" aria-hidden="true">↓</span> Explore the platform</a>
           </div>
           <div class="hero-trust">
             <div class="trust-avatars" aria-hidden="true"><span>A</span><span>M</span><span>S</span><b>+</b></div>
@@ -93,7 +116,7 @@ const services = [
         </div>
         <div class="platform-copy">
           <p>EduSphere brings the everyday work of a school into one calm, connected place. From the first application to the final report, your team can spend less time chasing information and more time supporting students.</p>
-          <RouterLink class="text-link" to="/signup">Discover a better school day <span aria-hidden="true">→</span></RouterLink>
+          <RouterLink class="text-link" :to="primaryPath">Discover a better school day <span aria-hidden="true">→</span></RouterLink>
         </div>
       </div>
       <div class="section-shell metric-row">
@@ -141,7 +164,7 @@ const services = [
     <section class="closing-section">
       <div class="section-shell closing-inner">
         <div><p class="section-kicker">YOUR SCHOOL, IN A NEW LIGHT</p><h2>Make room for more meaningful learning.</h2></div>
-        <RouterLink class="closing-button" to="/signup">Start with EduSphere <span aria-hidden="true">→</span></RouterLink>
+        <RouterLink class="closing-button" :to="primaryPath">{{ primaryLabel }} <span aria-hidden="true">→</span></RouterLink>
       </div>
     </section>
 
@@ -149,7 +172,9 @@ const services = [
       <div class="section-shell footer-inner">
         <RouterLink class="landing-brand footer-brand" to="/"><span class="landing-logo" aria-hidden="true">E</span><span>EduSphere</span></RouterLink>
         <p>Thoughtfully connected. Focused on learning.</p>
-        <div><RouterLink to="/login">Log in</RouterLink><RouterLink to="/signup">Register</RouterLink></div>
+        <div v-if="authenticated"><RouterLink to="/dashboard">Dashboard</RouterLink></div>
+        <div v-else-if="!registered"><RouterLink to="/apply">Apply for admission</RouterLink><RouterLink to="/login">Log in</RouterLink><RouterLink to="/signup">Register</RouterLink></div>
+        <div v-else><RouterLink to="/apply">Apply for admission</RouterLink><RouterLink to="/application-status">Check application</RouterLink></div>
       </div>
     </footer>
   </main>

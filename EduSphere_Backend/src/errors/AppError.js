@@ -4,6 +4,7 @@ class AppError extends Error {
     this.name = "AppError";
     this.statusCode = statusCode;
     this.code = code;
+    if (options.details !== undefined) this.details = options.details;
   }
 }
 

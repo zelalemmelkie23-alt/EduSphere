@@ -53,6 +53,10 @@ account (for example, open and execute them in MySQL Workbench):
    adds application tracking credentials, supporting-document metadata,
    student/application linkage, enrollment type and allocation timestamps,
    section-transfer history, and Registrar/Student permissions.
+5. [`005_assessments_and_results.sql`](./EduSphere_Backend/database/migrations/005_assessments_and_results.sql)
+   adds term-scoped grading schemes, category activity, assessment creation
+   metadata, mark/result correction history, scope constraints, and separate
+   result-review and publication permissions.
 
 Then grant the configured application account only the privileges it needs on
 that database. Migrations do not create database credentials or a default
@@ -172,6 +176,33 @@ frontend route guards. Section allocation follows the project owner's
 confirmed rule: confirmed-order round-robin across sections, skipping full
 sections without reshuffling existing allocations.
 
+## Phase 6 assessments and results
+
+Apply migration 005 after migration 004. `GET/POST /api/v1/grading-schemes`
+and `/grading-schemes/:id/categories` configure per-year, grade, term, and
+subject schemes; active category weights must total 100%. Teachers create
+`POST /api/v1/assessments` only within their teaching assignments and enter
+marks through `PUT /api/v1/assessments/:id/marks`. Submit a complete assignment
+and term with
+`POST /api/v1/teacher-assignments/:id/terms/:termId/submit`.
+
+Reviewers use `GET /api/v1/results`, `POST /api/v1/results/:id/approve` or
+`/return`, and publishers use `/results/:id/publish`. Correction history is
+available to reviewers at `/results/:id/history`. Students retrieve only their
+own published results at `GET /api/v1/student/results`; the page supports
+printing/downloading a report card.
+
+The configured calculation uses category earned/possible percentages and
+percentage weights, retaining high precision without official rounding.
+Incomplete mark sets block submission. Official rounding, missing-mark
+treatment, averages, rankings, tie handling, and pass/promotion thresholds
+remain deferred; no policy defaults are applied.
+
+Import
+[`phase6_assessments_results.postman_collection.json`](./EduSphere_Backend/postman/phase6_assessments_results.postman_collection.json)
+for authorization and invalid-mark requests. Set a test teacher's credentials
+and assessment/enrollment identifiers before running authenticated requests.
+
 Import
 [`phase4_admissions_enrollment.postman_collection.json`](./EduSphere_Backend/postman/phase4_admissions_enrollment.postman_collection.json)
 and run it against a test database after applying migration 004. Set
@@ -215,13 +246,17 @@ Vite's preview server is for local verification, not production hosting.
 ## Current scope and decisions
 
 Phases 2–4 implement authentication/access control, academic configuration,
-admissions, student records, and enrollment workflows. Other SRS modules
-remain incomplete; do not expose the application as a complete production
-school system.
+admissions, student records, and enrollment workflows. Assessment/mark entry,
+weighted subject-result review, publication, and student report cards are
+implemented in Phase 6. Other SRS modules remain incomplete; do not expose the
+application as a complete production school system.
 
-Remaining policy decisions in the SRS/SDD include account activation,
-grading/promotion rules, attendance correction policy, school calendar, and
-section naming/capacity exceptions. The SRS requires round-robin section
+Remaining policy decisions in the SRS/SDD include official result rounding,
+missing-mark treatment, averages/rankings and tie handling, grading/promotion
+thresholds, attendance correction policy, school calendar, and section
+naming/capacity exceptions. Until approved, incomplete results cannot be
+submitted, official rounding and rankings are not applied, and no pass,
+letter-grade, or promotion thresholds are inferred. The SRS requires round-robin section
 allocation while the SDD illustrates fill-first allocation; the project owner
 confirmed round-robin for this implementation. The sample MySQL port is
 `3036`; confirm that it matches the intended local server.

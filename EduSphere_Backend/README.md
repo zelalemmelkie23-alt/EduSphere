@@ -20,7 +20,22 @@ and production build instructions.
 - Teacher profiles and their separate teaching and attendance assignments are
   available under `/api/v1/teachers`, `/teacher-assignments`, and
   `/attendance-controller-assignments`.
-- Responses use the SDD error envelope: `{ "error": { "code", "message" } }`.
+- Assessment and results APIs include `/grading-schemes`,
+  `/assessment-categories`, `/assessments`, `/teacher-assignments/:id/terms/:termId/submit`,
+  `/results`, `/results/:id/approve`, `/results/:id/return`,
+  `/results/:id/publish`, `/results/:id/history`, and `/student/results`.
+- Teachers can read or change marks only within their active teaching
+  assignments. Result review and publication require separate permissions;
+  migration 005 grants both to Super Admin only. Students receive only their
+  own published results.
+- Apply migration 005 after migrations 001–004. Import
+  `postman/phase6_assessments_results.postman_collection.json` for unauthorized
+  and invalid-mark API checks.
+- Official result rounding, missing-mark treatment, averages, and rankings are
+  deliberately deferred. Incomplete mark sets cannot be submitted, and
+  published subject results remain high precision without official rounding.
+- Errors use `{ "error": { "code", "message", "details?" } }`; `details` is
+  included for incomplete-result submissions.
 - `GET /api/health` remains as a compatibility alias; new API routes belong
   under `/api/v1`.
 
@@ -34,8 +49,9 @@ and production build instructions.
 - `src/middleware/` — not-found and centralized error handling.
 - `database/migrations/` — MySQL schema migrations.
 
-Apply migrations 001, 002, and 003 in order. Bootstrap the first administrator in an
+Apply migrations 001–005 in order. Bootstrap the first administrator in an
 interactive terminal with `npm run bootstrap:super-admin`; the command refuses
 to run after an active Super Admin has been created. Import
 `postman/phase2_auth_rbac.postman_collection.json` and
-`postman/phase3_academic_staff.postman_collection.json` to exercise the APIs.
+`postman/phase3_academic_staff.postman_collection.json` and
+`postman/phase6_assessments_results.postman_collection.json` to exercise the APIs.

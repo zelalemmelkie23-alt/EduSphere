@@ -33,6 +33,7 @@ const copy = {
     createAccount: "Create an account",
     existingAccount: "Already have an account?",
     applicantLink: "Applying for admission?",
+    applyOnline: "Apply for admission",
     fullNameRequired: "Enter your full name.",
     passwordMismatch: "The passwords do not match.",
     roleNotice: "New accounts do not receive school permissions automatically. A school administrator must assign your role.",
@@ -58,6 +59,7 @@ const copy = {
     createAccount: "መለያ ይፍጠሩ",
     existingAccount: "መለያ አለዎት?",
     applicantLink: "ለመግቢያ ማመልከቻ እያቀረቡ ነው?",
+    applyOnline: "ለመግቢያ አመልክት",
     fullNameRequired: "ሙሉ ስምዎን ያስገቡ።",
     passwordMismatch: "የይለፍ ቃሎቹ አይዛመዱም።",
     roleNotice: "አዲስ መለያዎች የትምህርት ቤት ፈቃድ በራስ-ሰር አያገኙም። አስተዳዳሪ ሚና መመደብ አለበት።",
@@ -184,8 +186,8 @@ async function submit() {
           <RouterLink to="/signup">{{ t.createAccount }}</RouterLink>
         </template>
       </p>
-      <p v-if="!isSignup" class="login-account-link">
-        {{ t.applicantLink }} <RouterLink to="/apply">Apply online</RouterLink>
+      <p class="login-account-link">
+        {{ t.applicantLink }} <RouterLink to="/apply">{{ t.applyOnline }}</RouterLink>
       </p>
       <p v-if="!isSignup" class="login-security">Your session is protected by a secure, HttpOnly cookie.</p>
     </section>
