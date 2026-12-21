@@ -9,6 +9,7 @@ import ApplicantPage from "../pages/ApplicantPage.vue";
 import AdmissionsPage from "../pages/AdmissionsPage.vue";
 import StudentsPage from "../pages/StudentsPage.vue";
 import AssessmentsPage from "../pages/AssessmentsPage.vue";
+import TimetablePortalPage from "../pages/TimetablePortalPage.vue";
 import { authState, initializeAuth } from "../services/auth";
 
 const router = createRouter({
@@ -27,6 +28,7 @@ const router = createRouter({
     { path: "/academic-setup", name: "academic-setup", component: ManagementPage, meta: { requiresAuth: true, area: "academics" } },
     { path: "/staff-management", name: "staff-management", component: ManagementPage, meta: { requiresAuth: true, area: "staff" } },
     { path: "/assessments-results", name: "assessments-results", component: AssessmentsPage, meta: { requiresAuth: true, permissionsAny: ["assessments.read", "results.review", "results.publish", "students.read"] } },
+    { path: "/timetable", name: "timetable", component: TimetablePortalPage, meta: { requiresAuth: true, permissionsAny: ["timetable.read", "timetable.manage", "academics.manage", "students.read"] } },
   ],
 });
 

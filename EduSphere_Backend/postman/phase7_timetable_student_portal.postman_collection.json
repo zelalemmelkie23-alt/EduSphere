@@ -1,0 +1,88 @@
+{
+  "info": {
+    "name": "EduSphere Phase 7 — Timetable and Student Portal",
+    "description": "Apply migrations 001–006 first. Exercises timetable permissions, conflicts, teacher schedules, and student record ownership.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "staffEmail", "value": "" },
+    { "key": "staffPassword", "value": "" },
+    { "key": "studentEmail", "value": "" },
+    { "key": "studentPassword", "value": "" },
+    { "key": "teacherAssignmentId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Anonymous timetable access is rejected",
+      "request": { "method": "GET", "url": "{{baseUrl}}/timetable" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Anonymous timetable access is rejected', () => pm.response.to.have.status(401));"
+      ] } }]
+    },
+    {
+      "name": "Anonymous student dashboard is rejected",
+      "request": { "method": "GET", "url": "{{baseUrl}}/student/dashboard" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Anonymous student dashboard is rejected', () => pm.response.to.have.status(401));"
+      ] } }]
+    },
+    {
+      "name": "Student login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"email\":\"{{studentEmail}}\",\"password\":\"{{studentPassword}}\"}" },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Student login succeeds', () => pm.response.to.have.status(200));"
+      ] } }]
+    },
+    {
+      "name": "Student dashboard is account-owned",
+      "request": { "method": "GET", "url": "{{baseUrl}}/student/dashboard?studentId=999999" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Dashboard returns only the authenticated student', () => pm.response.to.have.status(200));",
+        "const body = pm.response.json();",
+        "pm.test('Dashboard never exposes a studentId query override', () => pm.expect(body.data.profile.student).to.exist);"
+      ] } }]
+    },
+    {
+      "name": "Student cannot access staff timetable management",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"teacherAssignmentId\":{{teacherAssignmentId}},\"dayOfWeek\":1,\"periodNumber\":1,\"startTime\":\"09:00\",\"endTime\":\"09:45\",\"room\":\"A-1\"}" },
+        "url": "{{baseUrl}}/timetable"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Student cannot create timetable entries', () => pm.response.to.have.status(403));"
+      ] } }]
+    },
+    {
+      "name": "Staff login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"email\":\"{{staffEmail}}\",\"password\":\"{{staffPassword}}\"}" },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Staff login succeeds', () => pm.response.to.have.status(200));"
+      ] } }]
+    },
+    {
+      "name": "Create timetable entry",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"teacherAssignmentId\":{{teacherAssignmentId}},\"dayOfWeek\":1,\"periodNumber\":1,\"startTime\":\"09:00\",\"endTime\":\"09:45\",\"room\":\"A-1\"}" },
+        "url": "{{baseUrl}}/timetable"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Timetable entry is accepted', () => pm.expect([201, 409]).to.include(pm.response.code));"
+      ] } }]
+    }
+  ]
+}

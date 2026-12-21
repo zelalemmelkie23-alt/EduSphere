@@ -138,6 +138,7 @@ function openWorkspace(id) {
   else if (id === 'academics') router.push({ name: 'academic-setup' })
   else if (['teaching', 'attendance'].includes(id)) router.push({ name: 'staff-management' })
   else if (id === 'assessments') router.push({ name: 'assessments-results' })
+  else if (id === 'timetable') router.push({ name: 'timetable' })
   else if (id === 'administration') router.push({ name: 'user-management' })
 }
 

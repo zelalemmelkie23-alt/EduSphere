@@ -31,6 +31,11 @@ and production build instructions.
 - Apply migration 005 after migrations 001–004. Import
   `postman/phase6_assessments_results.postman_collection.json` for unauthorized
   and invalid-mark API checks.
+- Apply migration 006 after migration 005 to add timetable period numbers,
+  student profile correction requests, student documents, and timetable
+  permissions. Import
+  `postman/phase7_timetable_student_portal.postman_collection.json` for
+  timetable and student-access API checks.
 - Official result rounding, missing-mark treatment, averages, and rankings are
   deliberately deferred. Incomplete mark sets cannot be submitted, and
   published subject results remain high precision without official rounding.
@@ -49,9 +54,10 @@ and production build instructions.
 - `src/middleware/` — not-found and centralized error handling.
 - `database/migrations/` — MySQL schema migrations.
 
-Apply migrations 001–005 in order. Bootstrap the first administrator in an
+Apply migrations 001–006 in order. Bootstrap the first administrator in an
 interactive terminal with `npm run bootstrap:super-admin`; the command refuses
 to run after an active Super Admin has been created. Import
 `postman/phase2_auth_rbac.postman_collection.json` and
 `postman/phase3_academic_staff.postman_collection.json` and
-`postman/phase6_assessments_results.postman_collection.json` to exercise the APIs.
+`postman/phase6_assessments_results.postman_collection.json` and
+`postman/phase7_timetable_student_portal.postman_collection.json` to exercise the APIs.
